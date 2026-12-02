@@ -1,26 +1,38 @@
 {
-  "name": "bubbly",
-  "version": "1.0.0",
-  "description": "Edge-docked floating messenger hub — all your chats in one quiet bubble rail.",
+  "name": "social-bubble-central",
+  "version": "1.1.0",
+  "description": "Social Bubble Central — all your chats (WhatsApp, Messenger, Discord, Telegram, Teams and more) in one quiet bubble rail on the edge of your screen.",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
+    "test": "node --test",
     "icon": "node tools/make-icon.js",
     "pack": "electron-builder --dir",
-    "dist": "electron-builder"
+    "dist": "electron-builder",
+    "logos": "node tools/make-logos.js"
   },
-  "keywords": ["messenger", "chat", "dock", "electron"],
-  "author": "SPEEED",
+  "keywords": [
+    "messenger",
+    "chat",
+    "dock",
+    "electron",
+    "whatsapp",
+    "discord",
+    "telegram",
+    "teams"
+  ],
+  "author": "brokernickph",
   "license": "MIT",
   "type": "commonjs",
   "devDependencies": {
     "electron": "^43.0.0",
-    "electron-builder": "^25.1.8"
+    "electron-builder": "^25.1.8",
+    "simple-icons": "16.38.1"
   },
   "build": {
-    "appId": "com.speeed.bubbly",
-    "productName": "Bubbly",
-    "copyright": "Copyright © 2026 SPEEED",
+    "appId": "com.brokernickph.socialbubblecentral",
+    "productName": "Social Bubble Central",
+    "copyright": "Copyright © 2026 brokernickph",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -29,6 +41,7 @@
       "main.js",
       "preload.js",
       "bubble-preload.js",
+      "webview-preload.js",
       "renderer/**/*",
       "!tools/**/*",
       "!dist/**/*"
@@ -36,8 +49,18 @@
     "win": {
       "icon": "build/icon.ico",
       "target": [
-        { "target": "nsis", "arch": ["x64"] },
-        { "target": "portable", "arch": ["x64"] }
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
       ]
     },
     "nsis": {
@@ -46,11 +69,17 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Bubbly",
-      "uninstallDisplayName": "Bubbly"
+      "shortcutName": "Social Bubble Central",
+      "uninstallDisplayName": "Social Bubble Central",
+      "artifactName": "Social-Bubble-Central-Setup-${version}.${ext}"
     },
     "portable": {
-      "artifactName": "Bubbly-${version}-portable.exe"
+      "artifactName": "Social-Bubble-Central-${version}-portable.${ext}"
     }
+  },
+  "homepage": "https://github.com/brokernickph/Social-Bubble-Central",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/brokernickph/Social-Bubble-Central.git"
   }
 }

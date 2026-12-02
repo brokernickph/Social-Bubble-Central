@@ -1,0 +1,134 @@
+# Changelog
+
+All notable changes to Social Bubble Central (originally "Bubbly"). Compared against the original release
+(`0d68022`, "Initial commit: Social Bubble Central, an edge-docked floating messenger hub").
+
+## [1.1.0] — 2026-12-02
+
+**Renamed to Social Bubble Central**, by brokernickph. Upgrading from a "Bubbly"
+build keeps your logins and settings. The installer is now built automatically
+on Windows for each release.
+
+Store-ready screenshots and listing copy for this release are in
+[docs/store](docs/store/STORE_LISTING.md).
+
+![Rail before and after](docs/screenshots/0-rail-before-after.png)
+
+### Added
+- **Multiple accounts per service.** Add a second (third, …) account of any
+  service from its right-click menu, from Settings → Services, or by picking the
+  service again in *Add a service*. Each account keeps its own private login,
+  has a name (*Work*, *Personal*…) shown on a badge on its bubble and in the
+  panel title, and a switcher under the panel header moves between accounts
+  with their unread counts. *Rename account* and *Sign out* (deletes only that
+  account's saved login) are in the right-click menu. Self-hosted services are
+  named after their server address.
+- **17 more chat services (29 in all).** Google Messages, Google Voice,
+  Bluesky Chat, VK Messenger, Zalo, WeChat, Microsoft Teams (work/school and
+  personal), Zoom Team Chat, Webex, Element (Matrix), Wire and DingTalk, plus
+  Mattermost, Rocket.Chat, Zulip and Mastodon, which ask for your own server's
+  address. *Add a service* is now grouped (Messaging, Social, Work & teams,
+  Your own server) with a search box. Webex and VK sign-in pop-ups now stay in
+  Social Bubble Central so logins complete.
+- **Themes.** Settings → Appearance offers seven themes — Midnight (the
+  original look), Graphite, Ocean, Sunset, Forest, Daylight and Paper — plus
+  *Match system*, which follows Windows light/dark. Floating bubbles and the
+  tray icon follow the theme. Every theme is checked for readable text.
+- **Customisable look.** Also under Appearance: an accent colour (eight choices
+  or the theme's own), a *Corner roundness* slider from square to extra-round
+  for panels, cards, buttons and the rail, a *Bubble shape* choice (circle,
+  rounded, square) for service, chat and floating bubbles, *Background opacity*
+  for how much of the desktop shows through, and *Reset appearance*.
+- **Vertical or horizontal layout.** Settings → Dock → *Layout*: a vertical rail
+  on the left/right edge (as before) or a horizontal bar along the top/bottom.
+  Dragging snaps to the nearest edge for the chosen layout; the panel opens
+  beside, above or below the bar and keeps the *Panel width* setting.
+- **Real service logos.** Bubbles show each service's logo, bundled from Simple
+  Icons (CC0), so they work offline. Slack, LinkedIn and custom services keep the
+  downloaded favicon. Snapchat's yellow gets a dark glyph so it stays readable.
+- **Pinned chats as their own bubbles.** Press 📌 in the panel header (or
+  right-click a service → *Pin the chat that's open*) to pin the conversation
+  you're in. It appears as a smaller bubble right after its service's logo
+  bubble, with the chat's initials and a small service badge. Click it to open
+  that conversation; right-click to rename, pop it out as a floating chat head,
+  open in browser, or unpin. Pinned chats are also listed (and can be unpinned)
+  in Settings → Services, and a floating chat head comes back after a restart.
+  Not available for WhatsApp and Snapchat, which use one address for every chat.
+  Unread counts stay per service: a floating chat head shows a dot rather than
+  a number, since the count belongs to the whole service.
+- **Floating bubbles come back after a restart.** Chats you popped out as floating
+  bubbles reopen when Social Bubble Central launches, at the spot where you left them.
+- **Clicking a chat's notification opens that chat.** Social Bubble Central slides out and shows
+  the chat in the panel, or expands its floating bubble. (Notifications a site
+  sends from a background service worker aren't covered.)
+- **Configurable show/hide shortcut.** Settings → System → *Show / hide shortcut*:
+  click, then press a new combination (`Esc` cancels). The tray menu, tooltip and
+  in-app hints all follow the new shortcut. Combinations that would interfere with
+  typing (e.g. `Shift+B` alone) aren't accepted.
+- **Shortcut conflict warning.** If another app already owns the shortcut, Social Bubble Central
+  says so (message on launch, warning in Settings, tray pop-up on Windows) instead
+  of failing silently. Choosing a shortcut that's taken keeps your previous one.
+- **Zoom is remembered per service**, and `Ctrl+0` resets to that service's
+  default fit (e.g. Discord's 80%) instead of 100%.
+- **Unit tests** (`npm test`) for unread-title parsing, the service catalog,
+  zoom steps and shortcut recording.
+
+### Fixed
+- **Removing a service left its login on disk.** Removing now asks first and
+  deletes that account's saved login data.
+- **Horizontal bar squeezed when switching layout with the panel open.** The
+  bar stayed as narrow as the panel and cut off bubbles; the window now widens
+  to fit the bar.
+- **Dragging could be undone on Linux.** Late window-move events from Social Bubble Central's
+  own slide animation were mistaken for a drag, which could snap the rail back
+  or make it creep. Social Bubble Central now recognises its own moves, and a real drag stops
+  any slide in progress.
+- **Rail clipped with 3+ services.** The collapsed rail stayed at its initial
+  320px height, so with more than two services the rest were cut off. It now
+  grows to fit every bubble.
+- **Unread counts lost when a chat is popped out.** Floating bubbles now report
+  their unread count back, so the rail badge and tray total stay correct.
+- **Floating bubble head showed no badge when collapsed** until the count
+  changed again; it now shows the current count right away.
+- **Muting didn't update the total.** Muting or unmuting a service now updates
+  the tray count and the red edge glow immediately.
+- **`Ctrl +/−/0` didn't work while typing in a chat** (the keys went to the web
+  page). They now work in the panel and in floating bubbles.
+- **False unread badges.** Counts are read only from a `(n)` at the start or end
+  of the page title, so titles like "Notes (2024) draft" no longer show a badge.
+- **Removing a service left its floating bubble open**; it now closes too.
+- **A chat closed from a floating bubble stopped tracking unreads** until you
+  opened it again; it now resumes right away.
+- **Broken-image icon in the panel header** when a service's icon can't load
+  (e.g. offline); the header now just shows the name.
+
+### Security
+- Every chat view is forced into a sandboxed, context-isolated mode, can only
+  load `http(s)` pages, and gets only Social Bubble Central's own minimal preload
+  (`webview-preload.js`, which relays notification clicks and nothing else).
+- The permission handler is installed once per login session instead of once
+  per page.
+
+### Screenshots
+
+| | |
+| --- | --- |
+| ![29 chat services](docs/screenshots/14-services.png) | ![Multiple accounts](docs/screenshots/15-multiple-accounts.png) |
+| ![Themes](docs/screenshots/11-themes.png) | ![Appearance settings](docs/screenshots/12-appearance-settings.png) |
+| ![Corners and bubble shape](docs/screenshots/13-corners-and-shapes.png) | |
+| ![Logos and pinned chats](docs/screenshots/1-overview.png) | ![Open a pinned chat](docs/screenshots/6-pinned-chat-open.png) |
+| ![Pin a chat](docs/screenshots/7-pin-dialog.png) | ![Layout setting](docs/screenshots/10-layout-setting.png) |
+| ![Horizontal bar](docs/screenshots/8-horizontal-bar.png) | ![Horizontal, panel open](docs/screenshots/9-horizontal-open.png) |
+| ![Zoom inside a chat](docs/screenshots/2-zoom.png) | ![Shortcut recorder](docs/screenshots/3-shortcut-recorder.png) |
+| ![Shortcut changed](docs/screenshots/4-shortcut-set.png) | ![Shortcut conflict warning](docs/screenshots/5-shortcut-conflict.png) |
+
+Screenshots were taken on Linux with local demo chat pages standing in for the
+real services. Screenshots 2–5 predate the bundled logos, so icons there show
+as letters; Slack shows a letter everywhere because its favicon couldn't be
+downloaded in the test environment.
+
+## [1.0.0] — original release
+
+Initial version: edge rail, floating chat-head bubbles, slide-away idle, ghost
+mode, isolated persistent logins, unread badges, per-service mute, passkey
+blocking, Windows installer and portable builds.

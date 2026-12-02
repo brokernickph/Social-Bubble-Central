@@ -4,8 +4,9 @@
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:;" />
-  <title>Bubbly</title>
+  <title>Social Bubble Central</title>
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="icons.css" />
 </head>
 <body>
   <div id="app" class="edge-right collapsed">
@@ -15,16 +16,31 @@
       <header id="panel-header">
         <div id="panel-title">
           <span id="panel-icon"></span>
-          <span id="panel-name">Bubbly</span>
+          <span id="panel-name">Social Bubble Central</span>
         </div>
         <div id="panel-actions">
           <button class="icon-btn" id="btn-reload"   title="Reload"></button>
+          <button class="icon-btn" id="btn-pin"      title="Pin this chat as its own bubble"></button>
           <button class="icon-btn" id="btn-detach"   title="Pop out as a floating bubble"></button>
           <button class="icon-btn" id="btn-external" title="Open in browser"></button>
           <button class="icon-btn" id="btn-settings" title="Settings"></button>
           <button class="icon-btn" id="btn-collapse" title="Collapse (Esc)"></button>
         </div>
       </header>
+
+      <div id="account-bar" hidden></div>
+
+      <div id="name-dialog" hidden>
+        <div class="name-card">
+          <h4 id="name-title">Pin chat</h4>
+          <p id="name-hint" class="hint" hidden></p>
+          <input id="name-input" type="text" maxlength="40" placeholder="Chat name (e.g. Sam)" />
+          <div class="name-actions">
+            <button class="ghost-btn" id="name-cancel">Cancel</button>
+            <button class="primary" id="name-ok">Pin</button>
+          </div>
+        </div>
+      </div>
 
       <div id="views">
         <!-- webviews are injected here -->
@@ -41,19 +57,21 @@
         <section id="view-onboarding" class="static-view" hidden>
           <div class="onboard">
             <div class="hero-mark">🫧</div>
-            <h1>Welcome to Bubbly</h1>
+            <h1>Welcome to Social Bubble Central</h1>
             <p class="sub">Pick the chats you live in. Each one gets its own private,
                persistent login — right on the edge of your screen.</p>
             <div id="onboard-grid" class="catalog-grid"></div>
             <button class="primary big" id="onboard-start" disabled>Start chatting</button>
-            <p class="hint">Tip: press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> anytime to show or hide Bubbly.</p>
+            <p class="hint">Tip: press <kbd class="hotkey-label">Ctrl+Shift+B</kbd> anytime to show or hide Social Bubble Central.</p>
           </div>
         </section>
 
         <section id="view-add" class="static-view" hidden>
           <div class="scroll-pad">
             <h2>Add a service</h2>
-            <div id="add-grid" class="catalog-grid"></div>
+            <input id="add-search" class="search-input" type="search" placeholder="Search services…" />
+            <div id="add-grid"></div>
+            <p id="add-none" class="hint" hidden>No match — add it below as a custom service.</p>
             <h3>Custom service</h3>
             <div class="custom-form">
               <input id="custom-name" type="text" placeholder="Name (e.g. My Forum)" />
@@ -68,12 +86,69 @@
             <h2>Settings</h2>
 
             <div class="group">
+              <h3>Appearance</h3>
+              <div class="row stack">
+                <label>Theme
+                  <small>Colours for Social Bubble Central itself — the chat sites keep their own look</small>
+                </label>
+                <div class="theme-grid" id="theme-grid"></div>
+              </div>
+              <div class="row stack">
+                <label>Accent colour
+                  <small>Buttons, rings and highlights</small>
+                </label>
+                <div class="accent-row" id="accent-row"></div>
+              </div>
+              <div class="row">
+                <label>Corner roundness
+                  <small>Panels, cards, buttons and the rail — from square to extra-round</small>
+                </label>
+                <input type="range" id="rng-round" min="0" max="160" step="10" />
+                <span class="val" id="val-round"></span>
+              </div>
+              <div class="row">
+                <label>Bubble shape
+                  <small>Service, chat and floating bubbles</small>
+                </label>
+                <div class="segmented" id="seg-shape">
+                  <button data-shape="circle">Circle</button>
+                  <button data-shape="rounded">Rounded</button>
+                  <button data-shape="square">Square</button>
+                </div>
+              </div>
+              <div class="row">
+                <label>Background opacity
+                  <small>Lower lets your desktop show through the rail and panel</small>
+                </label>
+                <input type="range" id="rng-opacity" min="60" max="100" step="2" />
+                <span class="val" id="val-opacity"></span>
+              </div>
+              <div class="row">
+                <label>Reset appearance
+                  <small>Back to Midnight, theme accent, normal corners, circles</small>
+                </label>
+                <button class="ghost-btn" id="btn-reset-look">Reset</button>
+              </div>
+            </div>
+
+            <div class="group">
               <h3>Dock</h3>
+              <div class="row">
+                <label>Layout
+                  <small>A vertical rail on the side, or a horizontal bar along the top or bottom</small>
+                </label>
+                <div class="segmented" id="seg-orient">
+                  <button data-orient="vertical">Vertical</button>
+                  <button data-orient="horizontal">Horizontal</button>
+                </div>
+              </div>
               <div class="row">
                 <label>Screen edge</label>
                 <div class="segmented" id="seg-edge">
                   <button data-edge="left">Left</button>
                   <button data-edge="right">Right</button>
+                  <button data-edge="top">Top</button>
+                  <button data-edge="bottom">Bottom</button>
                 </div>
               </div>
               <div class="row">
@@ -88,8 +163,11 @@
                 <input type="range" id="rng-height" min="480" max="1000" step="40" />
                 <span class="val" id="val-height"></span>
               </div>
-              <p class="hint">Drag the rail by its grip (or any gap) to move it — drop it near
-                 the left or right edge and it snaps there.</p>
+              <p class="hint">Drag the rail by its grip (or any gap) to move it — it snaps to
+                 the nearest edge for its layout.</p>
+              <p class="hint">Pin a conversation with the 📌 button in the panel header: it
+                 gets its own bubble next to its service. Right-click a chat bubble to rename,
+                 pop out or unpin it.</p>
             </div>
 
             <div class="group">
@@ -104,7 +182,7 @@
               <div class="row toggle-row">
                 <label>Ghost mode
                   <small>Hide completely until a message arrives — bring it back anytime with
-                  <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> or the tray icon</small>
+                  <kbd class="hotkey-label">Ctrl+Shift+B</kbd> or the tray icon</small>
                 </label>
                 <button class="toggle" id="tgl-ghost"></button>
               </div>
@@ -118,6 +196,13 @@
 
             <div class="group">
               <h3>System</h3>
+              <div class="row">
+                <label>Show / hide shortcut
+                  <small>Works from anywhere. Click, then press a new combination (Esc cancels).</small>
+                  <small id="hotkey-warn" class="warn" hidden>This shortcut is taken by another app — pick a different one.</small>
+                </label>
+                <button class="hotkey-btn" id="btn-hotkey"></button>
+              </div>
               <div class="row toggle-row">
                 <label>Launch at startup</label>
                 <button class="toggle" id="tgl-startup"></button>
@@ -136,7 +221,7 @@
               <div id="settings-services"></div>
             </div>
 
-            <p class="hint center">Bubbly v1.0 — <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> show/hide · drag bubbles to reorder</p>
+            <p class="hint center">Social Bubble Central <span id="app-version"></span> · by brokernickph — <kbd class="hotkey-label">Ctrl+Shift+B</kbd> show/hide · drag bubbles to reorder</p>
           </div>
         </section>
       </div>
@@ -162,6 +247,10 @@
   <div id="toast" hidden></div>
 
   <script src="catalog.js"></script>
+  <script src="themes.js"></script>
+  <script src="hotkey.js"></script>
+  <script src="logos.js"></script>
+  <script src="svc-icon.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

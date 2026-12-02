@@ -1,6 +1,10 @@
 'use strict';
 
-/* global CATALOG, catalogByType */
+/* global CATALOG, catalogByType, applyTweaks, nextZoom, titleUnread, acceleratorFromEvent, displayAccelerator,
+          fillServiceIcon, fillChatIcon, newIcon, chatNameFromTitle, isPinnableChatUrl,
+          CATALOG_GROUPS, serverServiceUrl, svcLabel, accountsOf, nextAccountLabel, accountTag,
+          THEMES, ACCENTS, SYSTEM_THEME, BUBBLE_SHAPES, APPEARANCE_DEFAULTS, resolveTheme, applyTheme,
+          onSystemThemeChange, normalizeAppearance */
 
 // ---------------------------------------------------------------------------
 // State
@@ -8,6 +12,7 @@
 let settings = null;
 let expandedState = false;
 let activeId = null;         // service id currently shown in the panel
+let activeChatId = null;     // pinned chat (of activeId) last opened from its bubble
 let currentView = null;      // 'service' | 'settings' | 'add' | 'onboarding' | 'empty'
 let windowVisible = true;
 let peeking = false;         // slid into the edge, sliver showing
@@ -21,7 +26,7 @@ const titleCounts = new Map();
 const probeCounts = new Map();
 const unread = new Map();
 const baseline = new Map();  // id -> creation ts (ignore "increases" right after load)
-const detachedIds = new Set(); // services currently popped out to their own window
+const detachedIds = new Set(); // floating bubbles: "<svc id>" or "<svc id>~<chat id>"
 
 // ---------------------------------------------------------------------------
 // DOM handles
@@ -42,7 +47,8 @@ const ICONS = {
   ghost: 'M12 2a7 7 0 0 0-7 7v12l2.5-2 2.5 2 2-2 2 2 2.5-2 2.5 2V9a7 7 0 0 0-7-7z',
   bell: 'M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z',
   close: 'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z',
-  detach: 'M21 3H3c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H3V7h18v12zm-2-2h-6v-4h6v4z'
+  detach: 'M21 3H3c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H3V7h18v12zm-2-2h-6v-4h6v4z',
+  pin: 'M16 9V4h1a1 1 0 0 0 0-2H7a1 1 0 0 0 0 2h1v5a3 3 0 0 1-3 3v2h5.97v7l1 1 1-1v-7H19v-2a3 3 0 0 1-3-3z'
 };
 
 function svg(name) {
@@ -56,33 +62,17 @@ function getSvc(id) {
   return settings.services.find((s) => s.id === id) || null;
 }
 
-function faviconUrl(svc) {
-  const cat = catalogByType(svc.type);
-  let domain = cat && cat.domain;
-  if (!domain) {
-    try { domain = new URL(svc.url).hostname; } catch { domain = null; }
-  }
-  return domain ? `https://www.google.com/s2/favicons?domain=${domain}&sz=64` : null;
+// Service icon: bundled brand logo → favicon → letter (see svc-icon.js).
+function iconNode(svc, cls) {
+  return newIcon(cls, (el) => fillServiceIcon(el, svc));
 }
 
-// Icon node: favicon <img>, falling back to a colored monogram circle
-function iconNode(svc, cls) {
-  const wrap = document.createElement('div');
-  wrap.className = cls;
-  wrap.style.background = svc.color || '#666';
-  const url = faviconUrl(svc);
-  if (url) {
-    const img = document.createElement('img');
-    img.src = url;
-    img.alt = '';
-    img.addEventListener('load', () => wrap.classList.add('has-img'));
-    img.addEventListener('error', () => { img.remove(); wrap.textContent = svc.name[0].toUpperCase(); });
-    wrap.appendChild(img);
-  } else {
-    wrap.textContent = svc.name[0].toUpperCase();
-  }
-  return wrap;
+function getChat(svcId, chatId) {
+  const svc = getSvc(svcId);
+  return (svc && (svc.chats || []).find((c) => c.id === chatId)) || null;
 }
+
+const chatKey = (svcId, chatId) => `${svcId}~${chatId}`;
 
 let toastTimer = null;
 function toast(msg) {
@@ -137,12 +127,13 @@ function showStaticView(name) {
   updateHeader();
 }
 
-async function openService(id) {
+async function openService(id, { keepChat = false } = {}) {
   const svc = getSvc(id);
   if (!svc) return;
   if (detachedIds.has(id)) { window.bubbly.focusDetached(id); return; }
   await setExpanded(true);
   activeId = id;
+  if (!keepChat) activeChatId = null;
   currentView = 'service';
   for (const el of viewsEl.querySelectorAll('.static-view')) el.hidden = true;
   for (const [sid, wv] of webviews) wv.classList.toggle('hidden-view', sid !== id);
@@ -151,14 +142,49 @@ async function openService(id) {
   renderBubbles();
 }
 
+// Open a pinned chat: in the panel, or in its service's / its own floating bubble.
+async function openChat(svcId, chatId) {
+  const svc = getSvc(svcId);
+  const chat = getChat(svcId, chatId);
+  if (!svc || !chat) return;
+  const key = chatKey(svcId, chatId);
+  if (detachedIds.has(key)) { window.bubbly.focusDetached(key); return; }
+  if (detachedIds.has(svcId)) { window.bubbly.navigateDetached(svcId, chat.url); return; }
+
+  activeChatId = chatId;
+  await openService(svcId, { keepChat: true });
+  const wv = webviews.get(svcId);
+  if (!wv) return;
+  let current = '';
+  try { current = wv.getURL(); } catch { /* not loaded yet */ }
+  if (current !== chat.url) {
+    try { wv.loadURL(chat.url); } catch { wv.src = chat.url; }   // before first load: just set src
+  }
+  updateHeader();
+}
+
+// Pop a pinned chat out as its own floating bubble (shares the service's login).
+async function detachChat(svcId, chatId) {
+  const chat = getChat(svcId, chatId);
+  if (!chat) return;
+  const key = chatKey(svcId, chatId);
+  if (detachedIds.has(key)) { window.bubbly.focusDetached(key); return; }
+  detachedIds.add(key);
+  await window.bubbly.detachService(key);
+  toast(`${chat.name} popped out as a floating bubble`);
+  renderBubbles();
+}
+
 // Pop a service out into its own standalone window (shares the same login).
 async function detachService(id) {
   const svc = getSvc(id);
   if (!svc || detachedIds.has(id)) { if (svc) window.bubbly.focusDetached(id); return; }
   detachedIds.add(id);
+  const keep = unread.get(id) || 0;   // the bubble reports its own count from here on
   destroyWebview(id);                 // stop the in-panel copy so it isn't running twice
-  await window.bubbly.detachService(svc);
-  toast(`${svc.name} popped out as a floating bubble`);
+  unread.set(id, keep);
+  await window.bubbly.detachService(id);
+  toast(`${svcLabel(svc)} popped out as a floating bubble`);
 
   // leave the panel showing something sensible
   if (activeId === id) {
@@ -178,23 +204,20 @@ async function openPanelView(name) {
 
 function updateHeader() {
   const svc = activeId ? getSvc(activeId) : null;
+  const chat = svc && activeChatId ? getChat(svc.id, activeChatId) : null;
   panelIcon.innerHTML = '';
   if (svc) {
-    panelName.textContent = svc.name;
-    const url = faviconUrl(svc);
-    if (url) {
-      const img = document.createElement('img');
-      img.src = url;
-      img.alt = '';
-      panelIcon.appendChild(img);
-    }
+    panelName.textContent = chat ? `${chat.name} · ${svcLabel(svc)}` : svcLabel(svc);
+    panelIcon.appendChild(newIcon('hdr-icon', (el) => (chat ? fillChatIcon(el, chat, svc) : fillServiceIcon(el, svc))));
   } else {
-    const titles = { settings: 'Settings', add: 'Add a service', onboarding: 'Welcome', empty: 'Bubbly' };
-    panelName.textContent = titles[currentView] || 'Bubbly';
+    const titles = { settings: 'Settings', add: 'Add a service', onboarding: 'Welcome', empty: 'Social Bubble Central' };
+    panelName.textContent = titles[currentView] || 'Social Bubble Central';
   }
   document.getElementById('btn-reload').style.display = svc ? '' : 'none';
   document.getElementById('btn-detach').style.display = svc ? '' : 'none';
   document.getElementById('btn-external').style.display = svc ? '' : 'none';
+  document.getElementById('btn-pin').style.display = svc ? '' : 'none';
+  renderAccountBar(svc);
 
   // highlight the rail nav item whose view is showing (so it reads as a toggle)
   const open = expandedState ? currentView : null;
@@ -221,17 +244,23 @@ function ensureWebview(svc) {
   baseline.set(svc.id, Date.now());
 
   wv.addEventListener('page-title-updated', (e) => {
-    const m = (e.title || '').match(/\((\d+)\+?\)/);
-    titleCounts.set(svc.id, m ? parseInt(m[1], 10) : 0);
+    titleCounts.set(svc.id, titleUnread(e.title));
     recomputeUnread(svc.id);
   });
 
+  // Clicking one of this chat's desktop notifications → show Social Bubble Central on that chat.
+  wv.addEventListener('ipc-message', (e) => {
+    if (e.channel !== 'notification-click') return;
+    window.bubbly.showWindow();
+    openService(svc.id);
+  });
+
   // Inject per-service layout fixes (e.g. make Discord usable when narrow).
-  wv.addEventListener('dom-ready', () => applyTweaks(wv, svc.type));
+  wv.addEventListener('dom-ready', () => applyTweaks(wv, getSvc(svc.id) || svc));
 
   wv.addEventListener('did-fail-load', (e) => {
     if (e.errorCode !== -3 && e.isMainFrame) {
-      toast(`${svc.name} failed to load — right-click its bubble to reload`);
+      toast(`${svcLabel(svc)} failed to load — right-click its bubble to reload`);
     }
   });
 
@@ -282,7 +311,20 @@ function recomputeUnread(id) {
   setUnread(id, p >= 0 ? Math.max(p, t) : t);
 }
 
-function setUnread(id, count) {
+function unreadTotal() {
+  return settings.services.reduce((sum, s) => sum + (s.muted ? 0 : (unread.get(s.id) || 0)), 0);
+}
+
+// Tell main (tray + ghost reveal) and the rail glow about the current total.
+function pushTotal(increased = false) {
+  const total = unreadTotal();
+  document.body.classList.toggle('has-unread', total > 0);
+  window.bubbly.updateUnread({ total, increased });
+}
+
+// opts.increased overrides the settle heuristic (used for floating bubbles,
+// which run their own settle window).
+function setUnread(id, count, opts = {}) {
   const svc = getSvc(id);
   if (!svc) return;
   count = Math.max(0, count | 0);
@@ -290,22 +332,35 @@ function setUnread(id, count) {
   if (count === prev) return;
   unread.set(id, count);
   updateBadge(id);
+  const shown = activeId && currentView === 'service' && getSvc(activeId);
+  if (shown && shown.type === svc.type) renderAccountBar(shown);   // counts on the account chips
 
-  const total = settings.services.reduce(
-    (sum, s) => sum + (s.muted ? 0 : (unread.get(s.id) || 0)), 0);
-  document.body.classList.toggle('has-unread', total > 0);
   const settled = Date.now() - (baseline.get(id) || 0) > 15000;
-  const increased = count > prev && !svc.muted && settled;
+  const increased = !svc.muted && (opts.increased ?? (count > prev && settled));
 
   if (increased) {
-    const b = bubblesEl.querySelector(`[data-id="${id}"]`);
+    const b = bubblesEl.querySelector(`.bubble.svc[data-id="${id}"]`);
     if (b) { b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse'); }
   }
-  window.bubbly.updateUnread({ total, increased });
+  pushTotal(increased);
+}
+
+// Zoom the given service's webview and remember the level.
+function zoomService(id, key) {
+  const svc = getSvc(id);
+  const wv = webviews.get(id);
+  if (!svc || !wv) return;
+  try {
+    const z = nextZoom(wv.getZoomFactor(), key, svc.type);
+    wv.setZoomFactor(z);
+    svc.zoom = z;
+    window.bubbly.setZoom(id, z);
+    toast(`${svcLabel(svc)} zoom ${Math.round(z * 100)}%`);
+  } catch { /* not ready */ }
 }
 
 function updateBadge(id) {
-  const b = bubblesEl.querySelector(`[data-id="${id}"] .badge`);
+  const b = bubblesEl.querySelector(`.bubble.svc[data-id="${id}"] .badge`);
   if (!b) return;
   const n = unread.get(id) || 0;
   b.hidden = n <= 0;
@@ -316,67 +371,145 @@ function updateBadge(id) {
 // Rail bubbles
 // ---------------------------------------------------------------------------
 let draggedId = null;
+let recordingHotkey = false;
 
+// Each service is a group: its logo bubble, then (if any) a second set of
+// smaller bubbles for the chats pinned from it. Groups drag to reorder.
 function renderBubbles() {
   bubblesEl.innerHTML = '';
+  const horizontal = settings.orientation === 'horizontal';
   for (const svc of settings.services) {
-    const b = document.createElement('button');
-    b.className = 'bubble';
-    b.dataset.id = svc.id;
-    const isDetached = detachedIds.has(svc.id);
-    b.title = isDetached ? `${svc.name} (floating bubble — click to show)` : svc.name;
-    b.draggable = true;
-    if (svc.id === activeId && expandedState) b.classList.add('active');
-    if (svc.muted) b.classList.add('muted');
-    if (isDetached) b.classList.add('detached');
+    const group = document.createElement('div');
+    group.className = 'svc-group';
+    group.dataset.id = svc.id;
+    group.appendChild(serviceBubble(svc));
 
-    b.appendChild(iconNode(svc, 'monogram'));
-    const badge = document.createElement('span');
-    badge.className = 'badge';
-    badge.hidden = true;
-    b.appendChild(badge);
-    if (isDetached) {
-      const pin = document.createElement('span');
-      pin.className = 'detach-dot';
-      pin.innerHTML = svg('detach');
-      b.appendChild(pin);
+    const chats = svc.chats || [];
+    if (chats.length && !svc.chatsHidden) {
+      const box = document.createElement('div');
+      box.className = 'chat-group';
+      for (const chat of chats) box.appendChild(chatBubble(svc, chat));
+      group.appendChild(box);
     }
 
-    b.addEventListener('click', () => {
-      if (activeId === svc.id && expandedState) setExpanded(false);
-      else openService(svc.id);
-    });
-    b.addEventListener('contextmenu', (e) => { e.preventDefault(); bubbleMenu(svc); });
-
-    b.addEventListener('dragstart', () => { draggedId = svc.id; b.classList.add('dragging'); });
-    b.addEventListener('dragend', () => {
-      b.classList.remove('dragging');
-      draggedId = null;
-      persistBubbleOrder();
-    });
-    b.addEventListener('dragover', (e) => {
+    group.addEventListener('dragover', (e) => {
       e.preventDefault();
       if (!draggedId || draggedId === svc.id) return;
-      const dragged = bubblesEl.querySelector(`[data-id="${draggedId}"]`);
+      const dragged = bubblesEl.querySelector(`.svc-group[data-id="${draggedId}"]`);
       if (!dragged) return;
-      const rect = b.getBoundingClientRect();
-      const before = e.clientY < rect.top + rect.height / 2;
-      bubblesEl.insertBefore(dragged, before ? b : b.nextSibling);
+      const rect = group.getBoundingClientRect();
+      const before = horizontal
+        ? e.clientX < rect.left + rect.width / 2
+        : e.clientY < rect.top + rect.height / 2;
+      bubblesEl.insertBefore(dragged, before ? group : group.nextSibling);
     });
 
-    bubblesEl.appendChild(b);
+    bubblesEl.appendChild(group);
     updateBadge(svc.id);
   }
 }
 
+function detachDot() {
+  const pin = document.createElement('span');
+  pin.className = 'detach-dot';
+  pin.innerHTML = svg('detach');
+  return pin;
+}
+
+function serviceBubble(svc) {
+  const b = document.createElement('button');
+  b.className = 'bubble svc';
+  b.dataset.id = svc.id;
+  const isDetached = detachedIds.has(svc.id);
+  const pinned = (svc.chats || []).length;
+  b.title = (isDetached ? `${svcLabel(svc)} (floating bubble — click to show)` : svcLabel(svc))
+    + (pinned && svc.chatsHidden ? ` · ${pinned} pinned chat${pinned > 1 ? 's' : ''} hidden` : '');
+  b.draggable = true;
+  if (svc.id === activeId && expandedState && !activeChatId) b.classList.add('active');
+  if (svc.muted) b.classList.add('muted');
+  if (isDetached) b.classList.add('detached');
+
+  b.appendChild(iconNode(svc, 'monogram'));
+  const badge = document.createElement('span');
+  badge.className = 'badge';
+  badge.hidden = true;
+  b.appendChild(badge);
+  if (svc.account) {
+    const tag = document.createElement('span');
+    tag.className = 'acct-tag';
+    tag.textContent = accountTag(svc.account);
+    b.appendChild(tag);
+  }
+  if (isDetached) b.appendChild(detachDot());
+
+  b.addEventListener('click', () => {
+    if (activeId === svc.id && expandedState && !activeChatId) setExpanded(false);
+    else openService(svc.id);
+  });
+  b.addEventListener('contextmenu', (e) => { e.preventDefault(); bubbleMenu(svc); });
+  b.addEventListener('dragstart', () => { draggedId = svc.id; b.closest('.svc-group').classList.add('dragging'); });
+  b.addEventListener('dragend', () => {
+    b.closest('.svc-group')?.classList.remove('dragging');
+    draggedId = null;
+    persistBubbleOrder();
+  });
+  return b;
+}
+
+function chatBubble(svc, chat) {
+  const key = chatKey(svc.id, chat.id);
+  const b = document.createElement('button');
+  b.className = 'bubble chat';
+  b.dataset.chat = key;
+  const isDetached = detachedIds.has(key);
+  b.title = `${chat.name} · ${svcLabel(svc)}` + (isDetached ? ' (floating bubble — click to show)' : '');
+  if (svc.id === activeId && chat.id === activeChatId && expandedState) b.classList.add('active');
+  if (isDetached) b.classList.add('detached');
+  b.appendChild(newIcon('monogram chat-icon', (el) => fillChatIcon(el, chat, svc)));
+  if (isDetached) b.appendChild(detachDot());
+
+  b.addEventListener('click', () => {
+    if (svc.id === activeId && chat.id === activeChatId && expandedState) setExpanded(false);
+    else openChat(svc.id, chat.id);
+  });
+  b.addEventListener('contextmenu', (e) => { e.preventDefault(); chatMenu(svc, chat); });
+  return b;
+}
+
 function persistBubbleOrder() {
-  const order = [...bubblesEl.querySelectorAll('.bubble')].map((el) => el.dataset.id);
+  const order = [...bubblesEl.querySelectorAll('.svc-group')].map((el) => el.dataset.id);
   settings.services.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   window.bubbly.saveSettings({ services: settings.services });
 }
 
+async function saveServices() {
+  await window.bubbly.saveSettings({ services: settings.services });
+  renderBubbles();
+  renderSettingsServices();
+}
+
 async function bubbleMenu(svc) {
-  const action = await window.bubbly.bubbleMenu({ id: svc.id, name: svc.name, muted: !!svc.muted });
+  const floating = detachedIds.has(svc.id);
+  const pinned = (svc.chats || []).length;
+  const items = [
+    { label: `Open ${svcLabel(svc)}`, value: 'open' },
+    floating
+      ? { label: 'Show floating bubble', value: 'focus-detached' }
+      : { label: 'Pop out as floating bubble', value: 'detach' },
+    { label: 'Pin the chat that’s open…', value: 'pin', enabled: !floating },
+    ...(pinned ? [{ label: svc.chatsHidden ? `Show pinned chats (${pinned})` : 'Hide pinned chats', value: 'toggle-chats' }] : []),
+    { type: 'separator' },
+    ...(svc.type !== 'custom' ? [{ label: `Add another ${svc.name} account\u2026`, value: 'add-account' }] : []),
+    ...(svc.account || accountsOf(settings.services, svc).length > 1 ? [{ label: 'Rename account\u2026', value: 'rename-account' }] : []),
+    { label: 'Sign out\u2026', value: 'sign-out' },
+    { type: 'separator' },
+    { label: 'Reload', value: 'reload' },
+    { label: svc.muted ? 'Unmute notifications' : 'Mute notifications', value: 'mute' },
+    { label: 'Open in browser', value: 'external' },
+    { type: 'separator' },
+    { label: 'Remove service', value: 'remove' }
+  ];
+  const action = await window.bubbly.popupMenu(items);
   switch (action) {
     case 'open':
       openService(svc.id);
@@ -387,8 +520,25 @@ async function bubbleMenu(svc) {
     case 'focus-detached':
       window.bubbly.focusDetached(svc.id);
       break;
+    case 'pin':
+      await openService(svc.id, { keepChat: true });
+      pinCurrentChat();
+      break;
+    case 'add-account':
+      addAccount(svc);
+      break;
+    case 'rename-account':
+      renameAccount(svc);
+      break;
+    case 'sign-out':
+      signOutAccount(svc);
+      break;
+    case 'toggle-chats':
+      svc.chatsHidden = !svc.chatsHidden;
+      await saveServices();
+      break;
     case 'reload': {
-      if (detachedIds.has(svc.id)) { window.bubbly.focusDetached(svc.id); break; }
+      if (floating) { window.bubbly.focusDetached(svc.id); break; }
       const wv = webviews.get(svc.id) || ensureWebview(svc);
       try { wv.reload(); } catch { /* not ready */ }
       break;
@@ -397,7 +547,8 @@ async function bubbleMenu(svc) {
       svc.muted = !svc.muted;
       await window.bubbly.saveSettings({ services: settings.services });
       renderBubbles();
-      toast(svc.muted ? `${svc.name} muted` : `${svc.name} unmuted`);
+      pushTotal();
+      toast(svc.muted ? `${svcLabel(svc)} muted` : `${svcLabel(svc)} unmuted`);
       break;
     case 'external': {
       const wv = webviews.get(svc.id);
@@ -412,27 +563,239 @@ async function bubbleMenu(svc) {
   }
 }
 
-function removeService(id) {
+async function chatMenu(svc, chat) {
+  const key = chatKey(svc.id, chat.id);
+  const floating = detachedIds.has(key);
+  const action = await window.bubbly.popupMenu([
+    { label: `Open ${chat.name}`, value: 'open' },
+    floating
+      ? { label: 'Show floating bubble', value: 'focus' }
+      : { label: 'Pop out as floating bubble', value: 'detach' },
+    { label: 'Rename…', value: 'rename' },
+    { label: 'Open in browser', value: 'external' },
+    { type: 'separator' },
+    { label: 'Unpin chat', value: 'unpin' }
+  ]);
+  switch (action) {
+    case 'open': openChat(svc.id, chat.id); break;
+    case 'detach': detachChat(svc.id, chat.id); break;
+    case 'focus': window.bubbly.focusDetached(key); break;
+    case 'external': window.bubbly.openExternal(chat.url); break;
+    case 'rename': {
+      const name = await askChatName('Rename pinned chat', chat.name, 'Save');
+      if (!name) break;
+      chat.name = name;
+      await saveServices();
+      updateHeader();
+      break;
+    }
+    case 'unpin':
+      unpinChat(svc.id, chat.id);
+      break;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Pinned chats
+// ---------------------------------------------------------------------------
+// Pin the conversation currently open in the panel as its own bubble.
+async function pinCurrentChat() {
+  const svc = activeId && getSvc(activeId);
+  const wv = svc && webviews.get(svc.id);
+  if (!svc || !wv) return;
+  const cat = catalogByType(svc.type);
+  if (cat && cat.noChatLinks) {
+    toast(`${svc.name} uses one address for every chat, so its chats can’t be pinned`);
+    return;
+  }
+  let url = '';
+  let title = '';
+  try { url = wv.getURL(); title = wv.getTitle(); } catch { /* not loaded */ }
+  if (!isPinnableChatUrl(url, svc)) {
+    toast(`Open a conversation in ${svc.name} first, then pin it`);
+    return;
+  }
+  const existing = (svc.chats || []).find((c) => c.url === url);
+  if (existing) {
+    toast(`${existing.name} is already pinned`);
+    return;
+  }
+  const guess = chatNameFromTitle(title, [svc.name, cat && cat.name]);
+  const name = await askChatName(`Pin a ${svc.name} chat`, guess, 'Pin');
+  if (!name) return;
+  const chat = { id: Math.random().toString(36).slice(2, 8), name, url };
+  svc.chats = [...(svc.chats || []), chat];
+  svc.chatsHidden = false;
+  activeChatId = chat.id;
+  await saveServices();
+  updateHeader();
+  toast(`${name} pinned — it has its own bubble now`);
+}
+
+function unpinChat(svcId, chatId) {
+  const svc = getSvc(svcId);
+  const chat = getChat(svcId, chatId);
+  if (!svc || !chat) return;
+  const key = chatKey(svcId, chatId);
+  if (detachedIds.has(key)) {
+    detachedIds.delete(key);
+    window.bubbly.closeDetached(key);
+  }
+  svc.chats = (svc.chats || []).filter((c) => c.id !== chatId);
+  if (activeChatId === chatId) activeChatId = null;
+  saveServices();
+  updateHeader();
+  toast(`${chat.name} unpinned`);
+}
+
+// Small in-panel dialog asking for a chat name. Resolves with the name or null.
+let dialogOpen = false;
+function askChatName(title, value, okLabel) {
+  return askText({ title, value, okLabel, placeholder: 'Chat name (e.g. Sam)', maxLength: 40 });
+}
+
+function askText({ title, value = '', okLabel = 'OK', placeholder = '', hint = '', maxLength = 40 }) {
+  const box = document.getElementById('name-dialog');
+  const input = document.getElementById('name-input');
+  const ok = document.getElementById('name-ok');
+  const cancel = document.getElementById('name-cancel');
+  const hintEl = document.getElementById('name-hint');
+  document.getElementById('name-title').textContent = title;
+  hintEl.textContent = hint;
+  hintEl.hidden = !hint;
+  ok.textContent = okLabel;
+  input.placeholder = placeholder;
+  input.maxLength = maxLength;
+  input.value = value || '';
+  box.hidden = false;
+  dialogOpen = true;
+  setTimeout(() => { input.focus(); input.select(); }, 0);
+
+  return new Promise((resolve) => {
+    const done = (v) => {
+      box.hidden = true;
+      dialogOpen = false;
+      ok.removeEventListener('click', onOk);
+      cancel.removeEventListener('click', onCancel);
+      input.removeEventListener('keydown', onKey);
+      resolve(v);
+    };
+    const onOk = () => { const v = input.value.trim().slice(0, maxLength); if (v) done(v); else input.focus(); };
+    const onCancel = () => done(null);
+    const onKey = (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); onOk(); }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onCancel(); }
+    };
+    ok.addEventListener('click', onOk);
+    cancel.addEventListener('click', onCancel);
+    input.addEventListener('keydown', onKey);
+  });
+}
+
+async function removeService(id, { confirm = true } = {}) {
   const svc = getSvc(id);
   if (!svc) return;
+  if (confirm && !(await window.bubbly.confirm(
+    `Remove ${svcLabel(svc)}?`,
+    'This signs it out and deletes its saved login on this computer. Its pinned chats are removed too.',
+    'Remove'))) return;
   destroyWebview(id);
+  for (const key of [...detachedIds]) {   // also close its floating bubble(s), chats included
+    if (key === id || key.startsWith(id + '~')) {
+      detachedIds.delete(key);
+      window.bubbly.closeDetached(key);
+    }
+  }
   settings.services = settings.services.filter((s) => s.id !== id);
   window.bubbly.saveSettings({ services: settings.services });
   if (activeId === id) {
     activeId = null;
+    activeChatId = null;
     if (settings.services.length) openService(settings.services[0].id);
     else openPanelView('empty');
   }
   renderBubbles();
   renderSettingsServices();
-  toast(`${svc.name} removed`);
-  window.bubbly.updateUnread({
-    total: settings.services.reduce((s, x) => s + (x.muted ? 0 : (unread.get(x.id) || 0)), 0),
-    increased: false
-  });
+  toast(`${svcLabel(svc)} removed`);
+  pushTotal();
+  window.bubbly.clearSession(id);      // its login data is no longer needed
 }
 
-function addService(entry) {
+// ---------------------------------------------------------------------------
+// Multiple accounts of one service
+// ---------------------------------------------------------------------------
+async function addAccount(svc) {
+  const label = await askText({
+    title: `Add another ${svc.name} account`,
+    hint: 'A name to tell your accounts apart, e.g. Work or Personal',
+    value: nextAccountLabel(settings.services, svc.type),
+    okLabel: 'Add',
+    maxLength: 24
+  });
+  if (!label) return null;
+  // the first account gets a name too, so the two can be told apart
+  for (const s of accountsOf(settings.services, svc)) if (!s.account) s.account = 'Account 1';
+  const cat = catalogByType(svc.type);
+  const added = addService({ ...svc, url: cat && cat.url ? cat.url : svc.url }, { account: label });
+  toast(`${svcLabel(added)} added — sign in to your other account there`);
+  openService(added.id);
+  return added;
+}
+
+async function renameAccount(svc) {
+  const label = await askText({
+    title: `Name this ${svc.name} account`,
+    hint: 'Shown on its bubble and in the panel',
+    value: svc.account || '',
+    okLabel: 'Save',
+    maxLength: 24
+  });
+  if (!label) return;
+  svc.account = label;
+  await saveServices();
+  updateHeader();
+}
+
+async function signOutAccount(svc) {
+  if (!(await window.bubbly.confirm(
+    `Sign out of ${svcLabel(svc)}?`,
+    'Its saved login on this computer is deleted, and it shows the sign-in page again. Your other accounts aren\u2019t affected.',
+    'Sign out'))) return;
+  await window.bubbly.clearSession(svc.id);
+  toast(`Signed out of ${svcLabel(svc)}`);
+}
+
+// Account switcher under the panel header, when a service has several accounts.
+function renderAccountBar(svc) {
+  const bar = document.getElementById('account-bar');
+  bar.innerHTML = '';
+  const accts = svc && currentView === 'service' ? accountsOf(settings.services, svc) : [];
+  bar.hidden = accts.length < 2;
+  if (bar.hidden) return;
+  for (const a of accts) {
+    const chip = document.createElement('button');
+    chip.className = 'acct-chip' + (a.id === svc.id ? ' on' : '');
+    chip.textContent = a.account || a.name;
+    chip.title = detachedIds.has(a.id) ? `${svcLabel(a)} (floating bubble)` : `Switch to ${svcLabel(a)}`;
+    const n = unread.get(a.id) || 0;
+    if (n > 0 && !a.muted) {
+      const b = document.createElement('span');
+      b.className = 'acct-count';
+      b.textContent = n > 99 ? '99+' : String(n);
+      chip.appendChild(b);
+    }
+    chip.addEventListener('click', () => openService(a.id));
+    bar.appendChild(chip);
+  }
+  const add = document.createElement('button');
+  add.className = 'acct-chip add';
+  add.textContent = '+ Account';
+  add.title = `Add another ${svc.name} account`;
+  add.addEventListener('click', () => addAccount(svc));
+  bar.appendChild(add);
+}
+
+function addService(entry, { account } = {}) {
   const id = entry.type + '-' + Math.random().toString(36).slice(2, 8);
   const svc = {
     id,
@@ -442,7 +805,12 @@ function addService(entry) {
     color: entry.color || '#7c5cff',
     muted: false
   };
-  settings.services.push(svc);
+  if (account) svc.account = account;
+  // a further account of a service sits right after the ones already there
+  let at = -1;
+  if (entry.type !== 'custom') settings.services.forEach((s, i) => { if (s.type === entry.type) at = i; });
+  if (at >= 0) settings.services.splice(at + 1, 0, svc);
+  else settings.services.push(svc);
   window.bubbly.saveSettings({ services: settings.services });
   renderBubbles();
   renderSettingsServices();
@@ -457,10 +825,17 @@ function catalogCard(cat, { selectable } = {}) {
   const card = document.createElement('div');
   card.className = 'catalog-card';
   card.dataset.type = cat.type;
+  card.dataset.search = `${cat.name} ${cat.type} ${cat.note || ''}`.toLowerCase();
   card.appendChild(iconNode(cat, 'dot'));
   const label = document.createElement('span');
   label.textContent = cat.name;
   card.appendChild(label);
+  if (cat.note || cat.server) {
+    card.title = cat.server ? `${cat.name} — enter your server's address` : cat.note;
+    const note = document.createElement('small');
+    note.textContent = cat.server ? 'Your server' : cat.note;
+    card.appendChild(note);
+  }
   if (selectable) {
     card.addEventListener('click', () => {
       card.classList.toggle('selected');
@@ -471,10 +846,34 @@ function catalogCard(cat, { selectable } = {}) {
   return card;
 }
 
+// The catalog as titled sections (Messaging, Social, Work & teams, Your own server).
+function renderCatalog(container, { selectable = false, skipGroups = [], onPick } = {}) {
+  container.innerHTML = '';
+  container.classList.remove('catalog-grid');
+  for (const g of CATALOG_GROUPS) {
+    if (skipGroups.includes(g.id)) continue;
+    const items = CATALOG.filter((c) => (c.group || 'messaging') === g.id);
+    if (!items.length) continue;
+    const section = document.createElement('div');
+    section.className = 'catalog-section';
+    const h = document.createElement('h3');
+    h.textContent = g.name;
+    section.appendChild(h);
+    const grid = document.createElement('div');
+    grid.className = 'catalog-grid';
+    for (const cat of items) {
+      const card = catalogCard(cat, { selectable });
+      if (onPick) card.addEventListener('click', () => onPick(cat));
+      grid.appendChild(card);
+    }
+    section.appendChild(grid);
+    container.appendChild(section);
+  }
+}
+
 function buildOnboarding() {
-  const grid = document.getElementById('onboard-grid');
-  grid.innerHTML = '';
-  for (const cat of CATALOG) grid.appendChild(catalogCard(cat, { selectable: true }));
+  // Self-hosted services need an address, so they're added later from "+".
+  renderCatalog(document.getElementById('onboard-grid'), { selectable: true, skipGroups: ['server'] });
 
   document.getElementById('onboard-start').addEventListener('click', async () => {
     const picked = [...document.querySelectorAll('#onboard-grid .selected')]
@@ -488,18 +887,55 @@ function buildOnboarding() {
   });
 }
 
-function buildAddView() {
-  const grid = document.getElementById('add-grid');
-  grid.innerHTML = '';
-  for (const cat of CATALOG) {
-    const card = catalogCard(cat);
-    card.addEventListener('click', () => {
-      const svc = addService(cat);
-      toast(`${cat.name} added`);
-      openService(svc.id);
+// Add a catalog service; ones you host yourself first ask for the server address.
+async function pickCatalogService(cat) {
+  let url = cat.url;
+  // Already have this service (and it isn't a self-hosted one)? Add another account.
+  const existing = !cat.server && settings.services.find((s) => s.type === cat.type);
+  if (existing) { await addAccount(existing); return; }
+  if (cat.server) {
+    const typed = await askText({
+      title: `Add ${cat.name}`,
+      hint: `The address of your ${cat.name} server`,
+      placeholder: cat.server.placeholder,
+      okLabel: 'Add',
+      maxLength: 200
     });
-    grid.appendChild(card);
+    if (!typed) return;
+    url = serverServiceUrl(typed, cat);
+    if (!url) { toast('That doesn’t look like a web address'); return; }
   }
+  // Self-hosted: a second server of the same kind is labelled by its address.
+  let account;
+  if (cat.server && settings.services.some((s) => s.type === cat.type)) {
+    account = new URL(url).hostname;
+    for (const s of settings.services) if (s.type === cat.type && !s.account) s.account = new URL(s.url).hostname;
+  }
+  const svc = addService({ ...cat, url }, { account });
+  toast(`${svcLabel(svc)} added`);
+  openService(svc.id);
+}
+
+function buildAddView() {
+  const box = document.getElementById('add-grid');
+  renderCatalog(box, { onPick: pickCatalogService });
+
+  // Search: filter cards, hide empty sections.
+  const search = document.getElementById('add-search');
+  search.addEventListener('input', () => {
+    const q = search.value.trim().toLowerCase();
+    let shown = 0;
+    for (const section of box.querySelectorAll('.catalog-section')) {
+      let any = false;
+      for (const card of section.querySelectorAll('.catalog-card')) {
+        const hit = !q || card.dataset.search.includes(q);
+        card.hidden = !hit;
+        if (hit) { any = true; shown++; }
+      }
+      section.hidden = !any;
+    }
+    document.getElementById('add-none').hidden = shown > 0;
+  });
 
   document.getElementById('custom-add').addEventListener('click', () => {
     const name = document.getElementById('custom-name').value.trim();
@@ -520,7 +956,34 @@ function buildAddView() {
 // Settings view
 // ---------------------------------------------------------------------------
 function syncSettingsView() {
+  document.getElementById('app-version').textContent = settings.appVersion ? 'v' + settings.appVersion : '';
+  const themeId = settings.theme || 'midnight';
+  for (const card of document.querySelectorAll('#theme-grid .theme-card')) {
+    card.classList.toggle('on', card.dataset.theme === themeId);
+    card.setAttribute('aria-checked', String(card.dataset.theme === themeId));
+  }
+  for (const sw of document.querySelectorAll('#accent-row .accent-swatch')) {
+    const on = (sw.dataset.accent || null) === (settings.accent || null);
+    sw.classList.toggle('on', on);
+    sw.setAttribute('aria-checked', String(on));
+  }
+  const look = normalizeAppearance(settings);
+  document.getElementById('rng-round').value = look.roundness;
+  document.getElementById('val-round').textContent = look.roundness + '%';
+  const themeVars = resolveTheme({ ...look, opacity: null }).vars;
+  const defaultOpacity = Math.round(parseFloat((/,\s*([\d.]+)\)\s*$/.exec(themeVars['--bg']) || [0, 0.92])[1]) * 100);
+  const op = look.opacity == null ? defaultOpacity : look.opacity;
+  document.getElementById('rng-opacity').value = op;
+  document.getElementById('val-opacity').textContent = op + '%';
+  for (const btn of document.querySelectorAll('#seg-shape button')) {
+    btn.classList.toggle('on', btn.dataset.shape === look.shape);
+  }
+  const horizontal = settings.orientation === 'horizontal';
+  for (const btn of document.querySelectorAll('#seg-orient button')) {
+    btn.classList.toggle('on', btn.dataset.orient === settings.orientation);
+  }
   for (const btn of document.querySelectorAll('#seg-edge button')) {
+    btn.hidden = horizontal !== ['top', 'bottom'].includes(btn.dataset.edge);
     btn.classList.toggle('on', btn.dataset.edge === settings.edge);
   }
   const w = document.getElementById('rng-width');
@@ -539,6 +1002,8 @@ function syncSettingsView() {
   document.getElementById('tgl-blur').classList.toggle('on', settings.collapseOnBlur);
   document.getElementById('tgl-startup').classList.toggle('on', settings.launchAtStartup);
   document.getElementById('tgl-passkey').classList.toggle('on', settings.blockPasskeys !== false);
+  if (!recordingHotkey) document.getElementById('btn-hotkey').textContent = displayAccelerator(settings.hotkey);
+  document.getElementById('hotkey-warn').hidden = settings.hotkeyOk !== false;
   renderSettingsServices();
 }
 
@@ -559,7 +1024,7 @@ function renderSettingsServices() {
     row.appendChild(iconNode(svc, 'dot'));
     const name = document.createElement('span');
     name.className = 'svc-name';
-    name.textContent = svc.name;
+    name.textContent = svcLabel(svc);
     row.appendChild(name);
 
     const mute = document.createElement('button');
@@ -572,8 +1037,18 @@ function renderSettingsServices() {
       await window.bubbly.saveSettings({ services: settings.services });
       renderBubbles();
       renderSettingsServices();
+      pushTotal();
     });
     row.appendChild(mute);
+
+    if (svc.type !== 'custom') {
+      const more = document.createElement('button');
+      more.className = 'icon-btn';
+      more.title = `Add another ${svc.name} account`;
+      more.textContent = '+';
+      more.addEventListener('click', () => addAccount(svc));
+      row.appendChild(more);
+    }
 
     const del = document.createElement('button');
     del.className = 'icon-btn danger';
@@ -583,10 +1058,138 @@ function renderSettingsServices() {
     row.appendChild(del);
 
     box.appendChild(row);
+
+    for (const chat of svc.chats || []) {
+      const cr = document.createElement('div');
+      cr.className = 'svc-row chat-row';
+      cr.appendChild(newIcon('dot', (el) => fillChatIcon(el, chat, svc)));
+      const cn = document.createElement('span');
+      cn.className = 'svc-name';
+      cn.textContent = chat.name;
+      cr.appendChild(cn);
+      const un = document.createElement('button');
+      un.className = 'icon-btn danger';
+      un.title = 'Unpin chat';
+      un.innerHTML = svg('close');
+      un.addEventListener('click', () => unpinChat(svc.id, chat.id));
+      cr.appendChild(un);
+      box.appendChild(cr);
+    }
   }
 }
 
+// A small live preview of a theme: its surface, a rail pill and a panel.
+function themePreview(vars) {
+  const box = document.createElement('div');
+  box.className = 'theme-preview';
+  box.style.background = vars['--solid'];
+  box.innerHTML = `
+    <span class="tp-panel" style="background:${vars['--surface']};border-color:${vars['--stroke']}">
+      <i style="background:${vars['--text']}"></i><i style="background:${vars['--text-dim']}"></i>
+      <b style="background:${vars['--accent']}"></b>
+    </span>
+    <span class="tp-rail" style="background:${vars['--bg']};border-color:${vars['--stroke']}">
+      <em style="background:${vars['--accent']}"></em><em style="background:${vars['--accent-2']}"></em><em style="background:${vars['--text-dim']}"></em>
+    </span>`;
+  return box;
+}
+
+function buildAppearance() {
+  const grid = document.getElementById('theme-grid');
+  grid.setAttribute('role', 'radiogroup');
+  const choices = [SYSTEM_THEME, ...THEMES];
+  for (const t of choices) {
+    const card = document.createElement('button');
+    card.className = 'theme-card';
+    card.dataset.theme = t.id;
+    card.setAttribute('role', 'radio');
+    if (t.id === 'system') {
+      // half Midnight, half Daylight
+      const split = document.createElement('div');
+      split.className = 'theme-split';
+      split.appendChild(themePreview(resolveTheme('midnight').vars));
+      split.appendChild(themePreview(resolveTheme('daylight').vars));
+      card.appendChild(split);
+    } else {
+      card.appendChild(themePreview(t.vars));
+    }
+    const label = document.createElement('span');
+    label.textContent = t.name;
+    card.appendChild(label);
+    card.addEventListener('click', async () => {
+      await window.bubbly.saveSettings({ theme: t.id });
+      syncSettingsView();
+    });
+    grid.appendChild(card);
+  }
+
+  const row = document.getElementById('accent-row');
+  row.setAttribute('role', 'radiogroup');
+  const auto = document.createElement('button');
+  auto.className = 'accent-swatch auto';
+  auto.dataset.accent = '';
+  auto.title = 'Theme default';
+  auto.setAttribute('role', 'radio');
+  auto.textContent = 'Auto';
+  row.appendChild(auto);
+  for (const a of ACCENTS) {
+    const sw = document.createElement('button');
+    sw.className = 'accent-swatch';
+    sw.dataset.accent = a.id;
+    sw.title = a.id[0].toUpperCase() + a.id.slice(1);
+    sw.setAttribute('role', 'radio');
+    sw.setAttribute('aria-label', sw.title);
+    sw.style.background = a.hex;
+    row.appendChild(sw);
+  }
+  for (const sw of row.children) {
+    sw.addEventListener('click', async () => {
+      await window.bubbly.saveSettings({ accent: sw.dataset.accent || null });
+      syncSettingsView();
+    });
+  }
+
+  // Sliders preview live while dragging, then save when released.
+  const slider = (id, key, unit) => {
+    const el = document.getElementById(id);
+    el.addEventListener('input', () => {
+      document.getElementById(id.replace('rng-', 'val-')).textContent = el.value + unit;
+      applyTheme(document, { ...settings, [key]: +el.value });
+    });
+    el.addEventListener('change', () => window.bubbly.saveSettings({ [key]: +el.value }));
+  };
+  slider('rng-round', 'roundness', '%');
+  slider('rng-opacity', 'opacity', '%');
+
+  for (const btn of document.querySelectorAll('#seg-shape button')) {
+    btn.addEventListener('click', async () => {
+      await window.bubbly.saveSettings({ shape: btn.dataset.shape });
+      syncSettingsView();
+    });
+  }
+
+  document.getElementById('btn-reset-look').addEventListener('click', async () => {
+    await window.bubbly.saveSettings({ ...APPEARANCE_DEFAULTS });
+    syncSettingsView();
+    toast('Appearance reset');
+  });
+
+  // "Match system" follows Windows light/dark as it changes.
+  onSystemThemeChange(() => { if (settings) applyChrome(); });
+}
+
 function buildSettingsView() {
+  buildAppearance();
+  for (const btn of document.querySelectorAll('#seg-orient button')) {
+    btn.addEventListener('click', async () => {
+      const orientation = btn.dataset.orient;
+      if (orientation === settings.orientation) return;
+      await window.bubbly.saveSettings({ orientation, edge: orientation === 'horizontal' ? 'bottom' : 'right' });
+      toast(orientation === 'horizontal'
+        ? 'Horizontal — the bar docks along the bottom (drag it to the top if you prefer)'
+        : 'Vertical — the rail docks on the right (drag it to the left if you prefer)');
+    });
+  }
   for (const btn of document.querySelectorAll('#seg-edge button')) {
     btn.addEventListener('click', async () => {
       await window.bubbly.saveSettings({ edge: btn.dataset.edge });
@@ -617,6 +1220,34 @@ function buildSettingsView() {
     window.bubbly.saveSettings({ collapseOnBlur: !settings.collapseOnBlur }));
   document.getElementById('tgl-startup').addEventListener('click', () =>
     window.bubbly.saveSettings({ launchAtStartup: !settings.launchAtStartup }));
+  // Show/hide shortcut recorder: click, then press the new combination.
+  const hk = document.getElementById('btn-hotkey');
+  const stopRecording = () => {
+    recordingHotkey = false;
+    hk.classList.remove('recording');
+    hk.textContent = displayAccelerator(settings.hotkey);
+  };
+  hk.addEventListener('click', () => {
+    recordingHotkey = true;
+    hk.classList.add('recording');
+    hk.textContent = 'Press keys…';
+  });
+  hk.addEventListener('blur', () => { if (recordingHotkey) stopRecording(); });
+  hk.addEventListener('keydown', async (e) => {
+    if (!recordingHotkey) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.key === 'Escape') { stopRecording(); return; }
+    const acc = acceleratorFromEvent(e);
+    if (!acc) return;                 // still waiting for modifier + key
+    recordingHotkey = false;
+    const saved = await window.bubbly.saveSettings({ hotkey: acc });
+    stopRecording();
+    toast(saved.hotkey === acc && saved.hotkeyOk !== false
+      ? `Show/hide shortcut set to ${displayAccelerator(acc)}`
+      : `${displayAccelerator(acc)} is taken by another app — kept ${displayAccelerator(saved.hotkey)}`);
+  });
+
   document.getElementById('tgl-passkey').addEventListener('click', () => {
     const next = !(settings.blockPasskeys !== false);
     document.getElementById('tgl-passkey').classList.toggle('on', next);
@@ -629,15 +1260,24 @@ function buildSettingsView() {
 // Chrome (rail buttons, header buttons, keyboard)
 // ---------------------------------------------------------------------------
 function applyChrome() {
-  appEl.classList.toggle('edge-left', settings.edge === 'left');
-  appEl.classList.toggle('edge-right', settings.edge !== 'left');
+  applyTheme(document, settings);
+  const horizontal = settings.orientation === 'horizontal';
+  const wasHorizontal = appEl.classList.contains('horizontal');
+  appEl.classList.toggle('horizontal', horizontal);
+  appEl.classList.toggle('vertical', !horizontal);
+  for (const e of ['left', 'right', 'top', 'bottom']) appEl.classList.toggle('edge-' + e, settings.edge === e);
+  appEl.style.setProperty('--panel-w', settings.panelWidth + 'px');
+  if (wasHorizontal !== horizontal && settings.services) renderBubbles();
   document.getElementById('rail-ghost').classList.toggle('on', settings.ghostMode);
+  for (const el of document.querySelectorAll('.hotkey-label')) el.textContent = displayAccelerator(settings.hotkey);
 }
 
 function wireChrome() {
   document.getElementById('btn-reload').innerHTML = svg('reload');
   document.getElementById('btn-detach').innerHTML = svg('detach');
   document.getElementById('btn-external').innerHTML = svg('external');
+  document.getElementById('btn-pin').innerHTML = svg('pin');
+  document.getElementById('btn-pin').addEventListener('click', () => pinCurrentChat());
   document.getElementById('btn-settings').innerHTML = svg('settings');
   document.getElementById('btn-collapse').innerHTML = svg('collapse');
   document.getElementById('rail-ghost').innerHTML = svg('ghost');
@@ -677,25 +1317,21 @@ function wireChrome() {
   document.getElementById('rail-ghost').addEventListener('click', async () => {
     await window.bubbly.saveSettings({ ghostMode: !settings.ghostMode });
     toast(settings.ghostMode
-      ? 'Ghost mode on — Bubbly hides until a message arrives (Ctrl+Shift+B to show)'
+      ? `Ghost mode on — Social Bubble Central hides until a message arrives (${displayAccelerator(settings.hotkey)} to show)`
       : 'Ghost mode off');
   });
   document.getElementById('empty-add').addEventListener('click', () => openPanelView('add'));
 
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && dialogOpen) return;   // the name dialog handles its own Esc
     if (e.key === 'Escape' && currentView !== 'onboarding') {
       if (currentView === 'settings' || currentView === 'add') backToService();
       else setExpanded(false);
     }
-    // zoom the active webview
-    if (e.ctrlKey && activeId) {
-      const wv = webviews.get(activeId);
-      if (!wv) return;
-      try {
-        if (e.key === '=' || e.key === '+') wv.setZoomLevel(wv.getZoomLevel() + 0.5);
-        if (e.key === '-') wv.setZoomLevel(wv.getZoomLevel() - 0.5);
-        if (e.key === '0') wv.setZoomLevel(0);
-      } catch { /* not ready */ }
+    // zoom the active webview (keys typed inside the chat arrive via onZoomKey)
+    if (e.ctrlKey && activeId && currentView === 'service' && ['=', '+', '-', '_', '0'].includes(e.key)) {
+      e.preventDefault();
+      zoomService(activeId, e.key);
     }
   });
 
@@ -762,12 +1398,32 @@ window.bubbly.onDetached((id) => {
   renderBubbles();
 });
 
+// A floating bubble's unread count (its webview lives in another window).
+window.bubbly.onDetachedUnread(({ id, count, increased }) => {
+  if (!detachedIds.has(id) && count > 0) return;
+  setUnread(id, count, { increased: !!increased });
+});
+
+// Ctrl +/-/0 pressed inside a chat page in this window.
+window.bubbly.onZoomKey((key) => {
+  if (activeId && currentView === 'service') zoomService(activeId, key);
+});
+
 // Detached window was closed → the service comes back into the panel.
 window.bubbly.onReattached((id) => {
   detachedIds.delete(id);
   renderBubbles();
+  if (id.includes('~')) {            // a pinned chat's bubble: its service never left the panel
+    const [svcId, chatId] = id.split('~');
+    const chat = getChat(svcId, chatId);
+    if (chat) toast(`${chat.name} is back on the rail`);
+    return;
+  }
   const svc = getSvc(id);
-  if (svc) toast(`${svc.name} is back in Bubbly`);
+  if (svc) {
+    ensureWebview(svc);              // keep tracking its unreads from the panel again
+    toast(`${svcLabel(svc)} is back in Social Bubble Central`);
+  }
 });
 
 window.bubbly.onSettingsChanged((s) => {
@@ -775,7 +1431,7 @@ window.bubbly.onSettingsChanged((s) => {
   settings = s;
   applyChrome();
   if (currentView === 'settings') syncSettingsView();
-  if (servicesChanged) renderBubbles();
+  if (servicesChanged) { renderBubbles(); pushTotal(); }
 });
 
 // ---------------------------------------------------------------------------
@@ -783,20 +1439,35 @@ window.bubbly.onSettingsChanged((s) => {
 // ---------------------------------------------------------------------------
 (async function init() {
   settings = await window.bubbly.getSettings();
-  for (const id of await window.bubbly.listDetached()) detachedIds.add(id);
+  const floating = await window.bubbly.listDetached();
+  for (const { id } of floating) detachedIds.add(id);
   applyChrome();
   wireChrome();
   buildSettingsView();
   buildAddView();
   buildOnboarding();
   renderBubbles();
+  for (const { id, count } of floating) if (count) setUnread(id, count, { increased: false });
 
-  // keep the window height hugging the rail content (no full-edge dead zone)
+  // Keep the window hugging the rail content (no full-edge dead zone). The rail
+  // is capped at the window size, so measure its *natural* length: include
+  // whatever the bubble list currently hides by scrolling. Otherwise a rail with
+  // 3+ services stays stuck at the initial window size and clips. (Length is the
+  // height for a vertical rail, the width for a horizontal bar.)
   const railInner = document.getElementById('rail-inner');
-  new ResizeObserver(() => {
+  const measureRail = () => {
     const r = railInner.getBoundingClientRect();
-    window.bubbly.setRailSize({ h: Math.ceil(r.height) + 12 });
-  }).observe(railInner);
+    const hiddenY = Math.max(0, bubblesEl.scrollHeight - bubblesEl.clientHeight);
+    const hiddenX = Math.max(0, bubblesEl.scrollWidth - bubblesEl.clientWidth);
+    window.bubbly.setRailSize({ w: Math.ceil(r.width + hiddenX) + 12, h: Math.ceil(r.height + hiddenY) + 12 });
+  };
+  new ResizeObserver(measureRail).observe(railInner);
+  new MutationObserver(measureRail).observe(bubblesEl, { childList: true, subtree: true });
+  measureRail();
+
+  if (settings.hotkeyOk === false) {
+    toast(`${displayAccelerator(settings.hotkey)} is taken by another app — pick a new shortcut in Settings`);
+  }
 
   if (!settings.onboarded) {
     await openPanelView('onboarding');

@@ -1,18 +1,34 @@
-# 🫧 Bubbly
+# 🫧 Social Bubble Central
+
+**[⬇ Download the latest Windows installer](https://github.com/brokernickph/Social-Bubble-Central/releases/latest)** · by [brokernickph](https://github.com/brokernickph) · MIT license
+
 
 An edge-docked, always-on-top messenger hub for Windows. All your chats — Instagram DMs, Discord, WhatsApp, Telegram, Messenger and more — live in a quiet bubble rail on the edge of your screen.
 
 ## Features
 
+![Logos and pinned chats](docs/screenshots/1-overview.png)
+
 - **Edge rail** — a slim, always-on-top dock of service bubbles that hugs its content (no dead zone along the edge). Click a bubble to expand the chat panel; press `Esc` or click elsewhere to collapse it back.
+- **Themes and appearance** — Settings → Appearance: seven themes (Midnight, Graphite, Ocean, Sunset, Forest, Daylight, Paper) or *Match system* to follow Windows light/dark; an accent colour; a corner-roundness slider (square to extra-round); bubble shape (circle, rounded, square); and background opacity. Floating bubbles and the tray icon follow along; *Reset* restores the defaults. The chat sites keep their own look.
+- **29 chat services built in** — grouped and searchable in *Add a service*:
+  - *Messaging:* WhatsApp, Messenger, Telegram, Discord, Steam Chat, Google Messages, Google Voice, Zalo, WeChat
+  - *Social:* Instagram, X Messages, Reddit Chat, LinkedIn, Snapchat, Bluesky Chat, VK Messenger
+  - *Work & teams:* Slack, Google Chat, Microsoft Teams (work/school and personal), Zoom Team Chat, Webex, Element (Matrix), Wire, DingTalk
+  - *Your own server:* Mattermost, Rocket.Chat, Zulip, Mastodon — Social Bubble Central asks for your server's address
+  - Anything else with a web version can be added as a *Custom service*. Signal, Viber, LINE, KakaoTalk, Threema and iMessage have no web version to log into, so they can't be added; Skype has been shut down.
+- **Multiple accounts per service** — right-click a bubble → *Add another account* (or pick the service again in *Add a service*). Each account has its own private login, a name like *Work* or *Personal*, and a small badge on its bubble; a switcher under the panel header jumps between them and shows each one's unread count. Right-click → *Rename account*, or *Sign out* to delete just that account's saved login. Removing an account also deletes its saved login.
+- **Vertical or horizontal** — Settings → Dock → Layout: a vertical rail on the left/right edge, or a horizontal bar along the top/bottom; the chat panel opens beside, above or below it.
+- **Real service logos** — bubbles show each service's logo (bundled from [Simple Icons](https://simpleicons.org), CC0), so they look right even offline. Services Simple Icons doesn't carry (Slack, LinkedIn, custom sites) use the site's favicon. Brand names and logos belong to their owners and are used only to identify each service.
+- **Pinned chats** — open a conversation and press 📌 in the panel header: it gets its own bubble right after its service's logo bubble, showing the chat's initials with a small service badge. Click it to jump straight to that conversation, or right-click to rename, pop out as a floating chat head, or unpin. Works for services with a separate link per chat (Messenger, Instagram, Discord, Telegram, X, Slack, LinkedIn…); WhatsApp and Snapchat use one address for every chat, so their chats can't be pinned. Unread counts are per service, not per chat.
 - **Movable** — drag the rail by its grip (or any gap between bubbles, or the panel header) and drop it anywhere; it snaps to the nearest screen edge, left or right, and remembers its vertical spot.
-- **Floating chat-head bubbles** — pop any chat out of the panel into a floating, always-on-top bubble you can drag anywhere and use independently (the ⧉ button in the panel header, or right-click a bubble → "Pop out as floating bubble"). It opens as a compact chat panel with its own header, and collapses to a 76px draggable head (Messenger-style) — click the head to reopen. It shares the same login session, shows an unread badge, and pulses when a new message arrives while collapsed. The rail bubble gets a cyan badge while it's floating; click it to bring the bubble forward, and closing the bubble returns the chat to the panel.
-- **Narrow-layout fixes** — desktop web apps like Discord assume a wide window, so Bubbly injects per-service CSS + zoom (see `catalogTweaks` in [catalog.js](renderer/catalog.js)) to make them usable in a narrow panel/bubble. For Discord it hides the server-icon rail and member list and zooms to 0.8, so the message column actually has room. You can also widen the docked panel (Settings → Dock → Panel width, up to 960px).
+- **Floating chat-head bubbles** — pop any chat out of the panel into a floating, always-on-top bubble you can drag anywhere and use independently (the ⧉ button in the panel header, or right-click a bubble → "Pop out as floating bubble"). It opens as a compact chat panel with its own header, and collapses to a 76px draggable head (Messenger-style) — click the head to reopen. It shares the same login session, shows an unread badge, and pulses when a new message arrives while collapsed. The rail bubble gets a cyan badge while it's floating; click it to bring the bubble forward, and closing the bubble returns the chat to the panel. Floating bubbles remember where you left them, come back when you relaunch Social Bubble Central, and their unread counts still show on the rail bubble and in the tray total.
+- **Narrow-layout fixes** — desktop web apps like Discord assume a wide window, so Social Bubble Central injects per-service CSS + zoom (see `catalogTweaks` in [catalog.js](renderer/catalog.js)) to make them usable in a narrow panel/bubble. For Discord it hides the server-icon rail and member list and zooms to 0.8, so the message column actually has room. You can also widen the docked panel (Settings → Dock → Panel width, up to 960px).
 - **Slide-away idle** — when you're not interacting, the whole rail slides into the screen edge leaving a 12px sliver with a glow strip (violet, or red when there are unreads). Hover the sliver and it glides back out.
-- **Ghost mode** — Bubbly hides completely and slides back in when a new message arrives. Bring it back anytime with `Ctrl+Shift+B` or the tray icon. Toggle from the rail (ghost button), the tray menu, or Settings.
-- **Real logins, kept private** — every service is the real web app in its own isolated, persistent session. Log in once; sessions survive restarts. Two accounts of the same service work fine (add it twice).
+- **Ghost mode** — Social Bubble Central hides completely and slides back in when a new message arrives. Bring it back anytime with `Ctrl+Shift+B` or the tray icon. Toggle from the rail (ghost button), the tray menu, or Settings.
+- **Real logins, kept private** — every service is the real web app in its own isolated, persistent session. Log in once; sessions survive restarts. Several accounts of the same service work too (see Multiple accounts).
 - **Unread badges** — page titles and per-service DOM probes feed unread counts to bubble badges and the tray tooltip. New messages pulse the bubble and reveal the window in ghost mode.
-- **Notifications** — services can fire native Windows notifications (grant permission inside each service).
+- **Notifications** — services can fire native Windows notifications (grant permission inside each service). Clicking one brings Social Bubble Central out and opens that chat (or expands its floating bubble). Notifications a site sends from a service worker aren't covered.
 - **Mute per service** — right-click a bubble → mute; muted services never pulse, reveal, or count toward the total.
 - **Drag to reorder** bubbles; right-click for reload / open-in-browser / remove.
 - **OAuth-friendly** — "Continue with Google/Facebook/Apple" popups open as proper windows so SSO logins complete in-app; all other external links open in your default browser.
@@ -22,9 +38,9 @@ An edge-docked, always-on-top messenger hub for Windows. All your chats — Inst
 
 | Shortcut | Action |
 | --- | --- |
-| `Ctrl+Shift+B` | Show / hide Bubbly (global) |
+| `Ctrl+Shift+B` | Show / hide Social Bubble Central (global). Change it in Settings → System; if another app already owns it, Social Bubble Central warns you and keeps your previous shortcut. |
 | `Esc` | Collapse the panel |
-| `Ctrl` `+` / `-` / `0` | Zoom the active service |
+| `Ctrl` `+` / `-` / `0` | Zoom the active service (works while typing in a chat; remembered per service; `0` resets to the service's default fit) |
 
 ## Run (development)
 
@@ -33,9 +49,30 @@ npm install
 npm start
 ```
 
-## Build a native Windows app
+## Tests
 
-Bubbly packages into a real installable Windows application with [electron-builder](https://www.electron.build/).
+```
+npm test
+```
+
+Unit tests (Node's built-in runner) cover unread-title parsing, the service catalog, zoom steps and shortcut recording.
+
+## Install
+
+Download **`Social-Bubble-Central-Setup-<version>.exe`** from the
+[latest release](https://github.com/brokernickph/Social-Bubble-Central/releases/latest)
+and run it. It lets you choose the install folder, creates Start-menu and desktop
+shortcuts, and registers an uninstaller under "Apps & features". Prefer not to
+install? Grab **`Social-Bubble-Central-<version>-portable.exe`** instead.
+
+The builds aren't code-signed yet, so Windows SmartScreen may warn on first launch:
+choose **More info → Run anyway**.
+
+Upgrading from an older "Bubbly" build keeps your logins and settings. The old
+"Bubbly" app is a separate program, so uninstall it from "Apps & features" once
+you've switched.
+
+## Build it yourself
 
 ```
 npm install          # first time, pulls in electron-builder
@@ -45,23 +82,25 @@ npm run dist         # build the installer + portable exe into dist/
 
 `npm run dist` produces, in `dist/`:
 
-- **`Bubbly Setup 1.0.0.exe`** — an NSIS installer. It lets you choose the install
-  folder, creates Start-menu and desktop shortcuts, and registers an uninstaller
-  under "Apps & features".
-- **`Bubbly-1.0.0-portable.exe`** — a single-file portable build that runs without
-  installing.
-- **`dist/win-unpacked/Bubbly.exe`** — the raw unpacked app (handy for quick testing).
+- **`Social-Bubble-Central-Setup-1.1.0.exe`** — the NSIS installer.
+- **`Social-Bubble-Central-1.1.0-portable.exe`** — a single-file portable build.
+- **`dist/win-unpacked/Social Bubble Central.exe`** — the raw unpacked app (handy for quick testing).
 
 `npm run pack` builds just the unpacked `win-unpacked` folder (faster, no installer).
+Build on Windows, or on Linux/macOS with Wine installed.
+
+**Releases are built automatically:** pushing a version tag (e.g. `git tag v1.1.0 && git push origin v1.1.0`)
+runs [`.github/workflows/release.yml`](.github/workflows/release.yml) on a Windows machine,
+which runs the tests, builds the installer and portable exe, and attaches them to a
+GitHub release using the notes in `docs/release-notes/<tag>.md`.
 
 The app icon (`build/icon.ico`) is generated procedurally by `tools/make-icon.js` —
-no binary assets are checked in. Builds are unsigned; Windows SmartScreen may warn
-on first launch ("More info → Run anyway"). To ship without the warning you'd add a
+no binary assets are checked in. To ship without the SmartScreen warning you'd add a
 code-signing certificate via electron-builder's `win.certificateFile`.
 
 ## Included services
 
-Instagram, Discord, WhatsApp, Telegram, Messenger, Slack, X Messages, Reddit Chat, Google Chat, LinkedIn, Snapchat, Steam Chat — plus any custom URL.
+29 services — see *29 chat services built in* under Features — plus any custom URL.
 
 ## Structure
 
@@ -69,3 +108,11 @@ Instagram, Discord, WhatsApp, Telegram, Messenger, Slack, X Messages, Reddit Cha
 - `preload.js` — the small IPC bridge
 - `renderer/app.js` — rail, panel, webviews, unread tracking, settings UI
 - `renderer/catalog.js` — the service catalog (add new services here)
+
+## Author & license
+
+Made by [brokernickph](https://github.com/brokernickph). Released under the [MIT license](LICENSE).
+
+Service names and logos belong to their owners and are used only to identify each
+service; Social Bubble Central isn't affiliated with any of them. Logos come from
+[Simple Icons](https://simpleicons.org) (CC0).
