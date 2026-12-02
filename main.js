@@ -37,6 +37,7 @@ const DEFAULTS = {
   ghostMode: false,           // fully hide until a notification arrives
   collapseOnBlur: true,       // collapse panel when focus leaves the app
   launchAtStartup: false,
+  autoFit: true,              // zoom wide sites out until they fit the panel/bubble
   autoUpdateCheck: true,      // look for a newer GitHub release once a day
   lastUpdateCheck: 0,         // ms timestamp of the last automatic check
   panelWidth: 440,
@@ -516,7 +517,7 @@ function createBubbleWindow(svc, opts = {}) {
 
   w.setAlwaysOnTop(true, 'screen-saver');
   w.loadFile(path.join(__dirname, 'renderer', 'bubble.html'), {
-    query: { svc: JSON.stringify(svc), collapsed: dropped ? '1' : '0' }
+    query: { svc: JSON.stringify(svc), collapsed: dropped ? '1' : '0', fit: settings.autoFit === false ? '0' : '1' }
   });
   w.once('ready-to-show', () => w.showInactive());
 

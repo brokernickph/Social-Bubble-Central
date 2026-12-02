@@ -7,6 +7,15 @@ All notable changes to Social Bubble Central (originally "Bubbly"). Compared aga
 
 ![New icon](build/icon-256.png)
 
+- **Pages fit the panel.** Instagram, LinkedIn and other desktop sites showed a
+  sideways scrollbar in the narrow panel. Pages are now zoomed out
+  automatically until they fit (not below 60%), and re-checked when the panel
+  or a floating bubble changes size or the page navigates. Instagram and
+  LinkedIn open their mobile layout by default; any service can switch with
+  right-click → *Use mobile layout* / *Use desktop layout*. Ctrl +/− still sets
+  your own zoom and Ctrl+0 returns to automatic. If a site still doesn't fit,
+  a one-time tip suggests the mobile layout or a wider panel. Toggle in
+  Settings → Dock → *Fit pages to the panel*.
 - **Drag bubbles off the bar.** Drag any service or pinned-chat bubble off the
   rail and drop it on the desktop: it becomes a floating bubble (as a head)
   right where you let go. Dropping on the rail still reorders.

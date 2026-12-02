@@ -3,6 +3,7 @@
 /* global CATALOG, catalogByType, applyTweaks, nextZoom, titleUnread, acceleratorFromEvent, displayAccelerator,
           fillServiceIcon, fillChatIcon, newIcon, chatNameFromTitle, isPinnableChatUrl,
           CATALOG_GROUPS, serverServiceUrl, svcLabel, accountsOf, nextAccountLabel, accountTag,
+          serviceLayout, mobileUserAgent, fitToWidth, watchFit,
           THEMES, ACCENTS, SYSTEM_THEME, BUBBLE_SHAPES, APPEARANCE_DEFAULTS, resolveTheme, applyTheme,
           onSystemThemeChange, normalizeAppearance */
 
@@ -138,6 +139,8 @@ async function openService(id, { keepChat = false } = {}) {
   for (const el of viewsEl.querySelectorAll('.static-view')) el.hidden = true;
   for (const [sid, wv] of webviews) wv.classList.toggle('hidden-view', sid !== id);
   ensureWebview(svc).classList.remove('hidden-view');
+  const refit = fitters.get(id);
+  if (refit) refit();                 // make sure what's shown has no sideways scrollbar
   updateHeader();
   renderBubbles();
 }
@@ -236,6 +239,11 @@ function updateHeader() {
 // ---------------------------------------------------------------------------
 // Webviews
 // ---------------------------------------------------------------------------
+const fitters = new Map();   // service id -> re-check its fit (see watchFit)
+const overflowTipShown = new Set();
+const DESKTOP_UA = navigator.userAgent;   // already without the Electron token (main.js)
+const MOBILE_UA = mobileUserAgent((navigator.userAgent.match(/Chrome\/([\d.]+)/) || [])[1]);
+
 function ensureWebview(svc) {
   let wv = webviews.get(svc.id);
   if (wv) return wv;
@@ -244,10 +252,24 @@ function ensureWebview(svc) {
   wv.setAttribute('partition', 'persist:' + svc.id);
   wv.setAttribute('allowpopups', '');
   wv.setAttribute('webpreferences', 'backgroundThrottling=false,contextIsolation=true,sandbox=true');
+  // Services whose desktop site is too wide for the panel get their phone layout.
+  if (serviceLayout(svc) === 'mobile') wv.setAttribute('useragent', MOBILE_UA);
   wv.classList.add('hidden-view');
   wv.src = svc.url;
   viewsEl.appendChild(wv);
   webviews.set(svc.id, wv);
+  // Zoom wide pages out until they fit the panel (no sideways scrollbar).
+  // Even the smallest readable zoom isn't enough: suggest a fix, once per service.
+  wv.addEventListener('fit-overflow', () => {
+    const cur = getSvc(svc.id);
+    if (!cur || overflowTipShown.has(svc.id) || wv.classList.contains('hidden-view')) return;
+    overflowTipShown.add(svc.id);
+    toast(serviceLayout(cur) === 'mobile'
+      ? `${svcLabel(cur)} is wider than the panel — widen it in Settings → Dock, or pop it out as a floating bubble`
+      : `${svcLabel(cur)} is wider than the panel — right-click its bubble → Use mobile layout, or widen the panel`);
+  });
+  fitters.set(svc.id, watchFit(wv, () => getSvc(svc.id) || svc, () => settings.autoFit !== false,
+    () => !wv.classList.contains('hidden-view') && expandedState));
   baseline.set(svc.id, Date.now());
 
   wv.addEventListener('page-title-updated', (e) => {
@@ -278,6 +300,7 @@ function destroyWebview(id) {
   const wv = webviews.get(id);
   if (wv) wv.remove();
   webviews.delete(id);
+  fitters.delete(id);
   titleCounts.delete(id);
   probeCounts.delete(id);
   unread.delete(id);
@@ -358,11 +381,18 @@ function zoomService(id, key) {
   const wv = webviews.get(id);
   if (!svc || !wv) return;
   try {
+    if (key === '0') {                // back to the automatic fit
+      svc.zoom = null;
+      window.bubbly.setZoom(id, null);
+      fitToWidth(wv, svc, { enabled: settings.autoFit !== false, fromBase: true })
+        .then((z) => toast(`${svcLabel(svc)} zoom: automatic${z ? ` (${Math.round(z * 100)}%)` : ''}`));
+      return;
+    }
     const z = nextZoom(wv.getZoomFactor(), key, svc.type);
     wv.setZoomFactor(z);
     svc.zoom = z;
     window.bubbly.setZoom(id, z);
-    toast(`${svcLabel(svc)} zoom ${Math.round(z * 100)}%`);
+    toast(`${svcLabel(svc)} zoom ${Math.round(z * 100)}% (Ctrl+0 for automatic)`);
   } catch { /* not ready */ }
 }
 
@@ -553,6 +583,7 @@ async function bubbleMenu(svc) {
     { label: 'Sign out\u2026', value: 'sign-out' },
     { type: 'separator' },
     { label: 'Reload', value: 'reload' },
+    { label: serviceLayout(svc) === 'mobile' ? 'Use desktop layout' : 'Use mobile layout (fits narrow panels)', value: 'layout' },
     { label: svc.muted ? 'Unmute notifications' : 'Mute notifications', value: 'mute' },
     { label: 'Open in browser', value: 'external' },
     { type: 'separator' },
@@ -590,6 +621,18 @@ async function bubbleMenu(svc) {
       if (floating) { window.bubbly.focusDetached(svc.id); break; }
       const wv = webviews.get(svc.id) || ensureWebview(svc);
       try { wv.reload(); } catch { /* not ready */ }
+      break;
+    }
+    case 'layout': {
+      svc.layout = serviceLayout(svc) === 'mobile' ? 'desktop' : 'mobile';
+      await window.bubbly.saveSettings({ services: settings.services });
+      const wv = webviews.get(svc.id);
+      if (wv) {
+        try { wv.setUserAgent(svc.layout === 'mobile' ? MOBILE_UA : DESKTOP_UA); wv.reload(); } catch { /* not ready */ }
+      }
+      toast(floating
+        ? `${svcLabel(svc)} will use its ${svc.layout} layout — close and reopen its floating bubble to apply`
+        : `${svcLabel(svc)}: ${svc.layout} layout`);
       break;
     }
     case 'mute':
@@ -1052,6 +1095,7 @@ function syncSettingsView() {
   document.getElementById('tgl-blur').classList.toggle('on', settings.collapseOnBlur);
   document.getElementById('tgl-startup').classList.toggle('on', settings.launchAtStartup);
   document.getElementById('tgl-passkey').classList.toggle('on', settings.blockPasskeys !== false);
+  document.getElementById('tgl-autofit').classList.toggle('on', settings.autoFit !== false);
   if (!recordingHotkey) document.getElementById('btn-hotkey').textContent = displayAccelerator(settings.hotkey);
   document.getElementById('hotkey-warn').hidden = settings.hotkeyOk !== false;
   renderSettingsServices();
@@ -1381,6 +1425,9 @@ function buildSettingsView() {
       : `${displayAccelerator(acc)} is taken by another app — kept ${displayAccelerator(saved.hotkey)}`);
   });
 
+  document.getElementById('tgl-autofit').addEventListener('click', () =>
+    window.bubbly.saveSettings({ autoFit: settings.autoFit === false }));
+
   document.getElementById('tgl-passkey').addEventListener('click', () => {
     const next = !(settings.blockPasskeys !== false);
     document.getElementById('tgl-passkey').classList.toggle('on', next);
@@ -1561,10 +1608,12 @@ window.bubbly.onReattached((id) => {
 
 window.bubbly.onSettingsChanged((s) => {
   const servicesChanged = JSON.stringify(s.services) !== JSON.stringify(settings.services);
+  const refit = (s.autoFit !== false) !== (settings.autoFit !== false) || s.panelWidth !== settings.panelWidth;
   settings = s;
   applyChrome();
   if (currentView === 'settings') syncSettingsView();
   if (servicesChanged) { renderBubbles(); pushTotal(); }
+  if (refit) for (const fit of fitters.values()) fit(true);   // the one on screen now, the rest when shown
 });
 
 // ---------------------------------------------------------------------------

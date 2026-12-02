@@ -23,6 +23,7 @@ const DISCORD_CSS = `
 const CATALOG = [
   {
     type: 'instagram',
+    layout: 'mobile',            // desktop site needs ~1000px; the mobile site fits the panel
     group: 'social',
     name: 'Instagram',
     url: 'https://www.instagram.com/direct/inbox/',
@@ -104,6 +105,7 @@ const CATALOG = [
   },
   {
     type: 'linkedin',
+    layout: 'mobile',            // desktop site needs ~1000px; the mobile site fits the panel
     group: 'social',
     name: 'LinkedIn',
     url: 'https://www.linkedin.com/messaging/',
@@ -351,12 +353,129 @@ function applyTweaks(wv, svcOrType) {
   const svc = typeof svcOrType === 'string' ? { type: svcOrType } : svcOrType;
   const { css, zoom } = catalogTweaks(svc.type);
   const z = Number.isFinite(svc.zoom) ? svc.zoom : zoom;
-  try { if (z !== 1) wv.setZoomFactor(z); } catch { /* not ready */ }
+  try { wv.setZoomFactor(z); } catch { /* not ready */ }
   try { if (css) wv.insertCSS(css); } catch { /* not ready */ }
 }
 
-// Ctrl +/-/0 → next zoom factor. "0" resets to the service's catalog default
-// (e.g. Discord's 0.8 fit), not to 100%.
+// ---- Fitting desktop sites into a narrow panel ----
+
+// 'mobile' or 'desktop' for a service: the user's choice, else the catalog's.
+function serviceLayout(svc) {
+  if (svc && (svc.layout === 'mobile' || svc.layout === 'desktop')) return svc.layout;
+  const c = catalogByType(svc && svc.type);
+  return (c && c.layout) || 'desktop';
+}
+
+// A phone browser's identity, so sites serve their narrow-screen layout.
+// Built from the running Chrome version so it stays current.
+function mobileUserAgent(chromeVersion) {
+  const v = String(chromeVersion || '').split('.')[0] || '130';
+  return `Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${v}.0.0.0 Mobile Safari/537.36`;
+}
+
+const FIT_MIN_ZOOM = 0.6;     // below this text gets too small to read
+// Zoom needed so a page whose content is `contentWidth` CSS px wide fits a view
+// that is `viewWidth` CSS px wide at zoom `zoom` (null if it already fits).
+function fitZoom(contentWidth, viewWidth, zoom, maxZoom) {
+  if (!(contentWidth > 0) || !(viewWidth > 0)) return null;
+  if (contentWidth <= viewWidth + 2) return null;               // no sideways scrollbar
+  const devicePx = viewWidth * zoom;                           // the view's real width
+  const z = Math.floor((devicePx / contentWidth) * 100) / 100;
+  return Math.max(FIT_MIN_ZOOM, Math.min(maxZoom || 1, z));
+}
+
+// Measure a live <webview> and zoom it out until it has no sideways scrollbar.
+// fromBase: start over from the service's normal zoom (after a size change, so
+// a wider panel lets the page zoom back in). Otherwise only zoom out further if
+// the page has grown, so there's no flicker. Skipped when the user picked a
+// zoom (svc.zoom).
+const FIT_PROBE = `(() => { const d = document.documentElement, b = document.body;
+  return [Math.max(d.scrollWidth, b ? b.scrollWidth : 0), window.innerWidth]; })()`;
+async function fitToWidth(wv, svc, { enabled = true, fromBase = false } = {}) {
+  if (!wv || !svc || Number.isFinite(svc.zoom)) return null;
+  const base = catalogTweaks(svc.type).zoom;
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  const probe = () => wv.executeJavaScript(FIT_PROBE, false);
+  // after a zoom change, wait until the page has re-laid out at the new size
+  const settle = async (z, devicePx) => {
+    for (let i = 0; i < 12; i++) {
+      await pause(80);
+      const [, viewW] = await probe();
+      if (Math.abs(viewW * z - devicePx) < 4) return true;
+    }
+    return false;                      // the page didn't re-lay out (e.g. not on screen)
+  };
+  try {
+    let z = wv.getZoomFactor();
+    let [contentW, viewW] = await probe();
+    if (!(viewW > 0)) return 'hidden';                           // panel closed: nothing to measure yet
+    const devicePx = viewW * z;
+    if ((fromBase || !enabled) && Math.abs(z - base) > 0.001) {
+      z = base;
+      wv.setZoomFactor(z);
+      if (!(await settle(z, devicePx))) return null;
+      [contentW, viewW] = await probe();
+    }
+    if (!enabled) return z;
+    for (let i = 0; i < 4; i++) {
+      const next = fitZoom(contentW, viewW, z, base);
+      if (next == null || Math.abs(next - z) < 0.01) break;
+      z = next;
+      wv.setZoomFactor(z);
+      if (!(await settle(z, devicePx))) return null;   // don't keep zooming out on stale numbers
+      [contentW, viewW] = await probe();
+    }
+    // Still wider than the view at the smallest readable zoom: let the app suggest
+    // the service's mobile layout or a wider panel.
+    if (contentW > viewW + 2) wv.dispatchEvent(new CustomEvent('fit-overflow', { detail: { zoom: z } }));
+    return z;
+  } catch { return null; }                                       // page not ready / navigating
+}
+
+// Re-fit after loads, in-page navigation (single-page apps) and size changes.
+// isShown: views that aren't on screen don't re-lay out after a zoom change,
+// so they're fitted when they're next shown instead.
+function watchFit(wv, getSvc, isEnabled, isShown = () => true) {
+  let pending = false;
+  let timer = null;
+  let full = false;
+  const later = (ms, fromBase = false) => {
+    full = full || fromBase;
+    clearTimeout(timer);
+    timer = setTimeout(run, ms);
+  };
+  // One fit at a time per view: overlapping fits read each other's half-applied
+  // zoom and overshoot. A request that arrives mid-fit runs right after it.
+  let running = false;
+  let again = false;
+  let retried = false;
+  async function run() {
+    if (running) { again = true; return; }
+    if (!isShown()) { pending = true; full = false; return; }
+    running = true;
+    const fb = full || pending; full = false; pending = false;
+    const r = await fitToWidth(wv, getSvc(), { enabled: isEnabled(), fromBase: fb });
+    running = false;
+    if (again) { again = false; run(); return; }
+    if (r === null && !retried) { retried = true; later(1000, fb); }   // page wasn't ready: try once more
+    else if (r !== null) retried = false;
+  }
+  wv.addEventListener('did-stop-loading', () => { later(600); setTimeout(() => later(0), 4000); });
+  wv.addEventListener('did-navigate', () => later(600, true));
+  wv.addEventListener('did-navigate-in-page', () => later(800));
+  if (typeof ResizeObserver !== 'undefined') {
+    let lastW = 0;
+    new ResizeObserver((entries) => {
+      const w = Math.round(entries[0].contentRect.width);
+      if (w && w !== lastW) { lastW = w; later(400, true); }
+    }).observe(wv);
+  }
+  // Call when the view is shown (e.g. its service is opened in the panel).
+  return (fromBase = false) => later(0, fromBase || pending);
+}
+
+// Ctrl +/-/0 → next zoom factor. "0" returns to the automatic fit (the caller
+// clears the saved zoom); the value returned is the service's normal zoom.
 function nextZoom(current, key, type) {
   if (key === '0') return catalogTweaks(type).zoom;
   const step = (key === '-' || key === '_') ? -0.1 : 0.1;
@@ -366,5 +485,6 @@ function nextZoom(current, key, type) {
 if (typeof module !== 'undefined') module.exports = {
     CATALOG, CATALOG_GROUPS, catalogByType, catalogTweaks, nextZoom, titleUnread,
     chatNameFromTitle, isPinnableChatUrl, serverServiceUrl,
-    svcLabel, accountsOf, nextAccountLabel, accountTag
+    svcLabel, accountsOf, nextAccountLabel, accountTag,
+    serviceLayout, mobileUserAgent, fitZoom, FIT_MIN_ZOOM
   };
