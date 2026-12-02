@@ -93,8 +93,11 @@ document.getElementById('head').addEventListener('mousemove', (e) => {
   if (e.buttons && (Math.abs(e.screenX - downX) > 4 || Math.abs(e.screenY - downY) > 4)) dragMoved = true;
 });
 
-// start expanded (the window opens at panel size)
-document.body.classList.remove('collapsed');
+// Start expanded (the window opens at panel size), or as a head when the
+// bubble was dragged off the rail and dropped on the desktop.
+const startCollapsed = new URLSearchParams(location.search).get('collapsed') === '1';
+document.body.classList.toggle('collapsed', startCollapsed);
+if (startCollapsed) setCollapsed(true);
 
 // ---------------------------------------------------------------------------
 // Unread → head badge + pulse

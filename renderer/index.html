@@ -168,6 +168,8 @@
               <p class="hint">Pin a conversation with the 📌 button in the panel header: it
                  gets its own bubble next to its service. Right-click a chat bubble to rename,
                  pop out or unpin it.</p>
+              <p class="hint">Drag any bubble off the bar and drop it on your desktop to make it a
+                 floating bubble. Close the floating bubble to put it back.</p>
             </div>
 
             <div class="group">
@@ -213,6 +215,29 @@
                   password instead. Reloads your chats when changed.</small>
                 </label>
                 <button class="toggle" id="tgl-passkey"></button>
+              </div>
+            </div>
+
+            <div class="group" id="group-updates">
+              <h3>Updates</h3>
+              <div class="row">
+                <label>Social Bubble Central <span id="upd-current"></span>
+                  <small id="upd-status">Updates come from the project's GitHub releases.</small>
+                </label>
+                <button class="ghost-btn" id="btn-check-updates">Check for updates</button>
+              </div>
+              <div class="row" id="upd-available" hidden>
+                <label><span id="upd-title">A new version is available</span>
+                  <small id="upd-detail"></small>
+                </label>
+                <button class="primary" id="btn-install-update">Update now</button>
+              </div>
+              <div class="upd-progress" id="upd-progress" hidden><i></i><span></span></div>
+              <div class="row toggle-row">
+                <label>Check for updates automatically
+                  <small>Once a day. Nothing is downloaded until you choose Update.</small>
+                </label>
+                <button class="toggle" id="tgl-autoupdate"></button>
               </div>
             </div>
 

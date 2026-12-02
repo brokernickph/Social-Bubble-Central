@@ -3,10 +3,19 @@
 All notable changes to Social Bubble Central (originally "Bubbly"). Compared against the original release
 (`0d68022`, "Initial commit: Social Bubble Central, an edge-docked floating messenger hub").
 
-## [1.1.1] — 2026-12-02
+## [1.2.0] — 2026-12-02
 
 ![New icon](build/icon-256.png)
 
+- **Drag bubbles off the bar.** Drag any service or pinned-chat bubble off the
+  rail and drop it on the desktop: it becomes a floating bubble (as a head)
+  right where you let go. Dropping on the rail still reorders.
+- **Update button.** Settings → Updates checks the latest GitHub release and,
+  when it's newer, *Update to x.y.z* downloads the installer, verifies its size
+  and SHA-256 against the release, opens it and closes the app so it can
+  install. Checks automatically once a day (can be turned off); a red dot on the
+  Settings button and a tray menu item show when an update is ready. Portable
+  copies open the download page instead.
 - **New app icon**: a chat bubble at the centre of a cluster of service
   bubbles. Used for the installer, the app and taskbar, the tray (with a red
   dot when you have unread messages) and the welcome screen. Small sizes use

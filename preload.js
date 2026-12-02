@@ -14,13 +14,18 @@ contextBridge.exposeInMainWorld('bubbly', {
   openExternal: (url) => ipcRenderer.send('open-external', url),
   popupMenu: (items) => ipcRenderer.invoke('menu:popup', items),       // [{ label, value } | { type: 'separator' }]
 
-  detachService: (id) => ipcRenderer.invoke('service:detach', id),     // service id or "<svc id>~<chat id>"
+  detachService: (id, opts) => ipcRenderer.invoke('service:detach', id, opts),  // id: service or "<svc>~<chat>"; opts.at: drop point
   navigateDetached: (id, url) => ipcRenderer.invoke('service:navigate-detached', { id, url }),
   focusDetached: (id) => ipcRenderer.invoke('service:focus-detached', id),
   listDetached: () => ipcRenderer.invoke('service:list-detached'),
   closeDetached: (id) => ipcRenderer.invoke('service:close-detached', id),
   setZoom: (id, zoom) => ipcRenderer.invoke('service:set-zoom', { id, zoom }),
   confirm: (message, detail, okLabel) => ipcRenderer.invoke('service:confirm', { message, detail, okLabel }),
+  checkForUpdates: () => ipcRenderer.invoke('update:check'),               // { ok, info | error }
+  installUpdate: () => ipcRenderer.invoke('update:install'),               // { ok, started | openedPage | error }
+  onUpdateInfo: (cb) => ipcRenderer.on('bubbly:update-info', (e, d) => cb(d)),
+  onUpdateProgress: (cb) => ipcRenderer.on('bubbly:update-progress', (e, p) => cb(p)),
+  onShowUpdates: (cb) => ipcRenderer.on('bubbly:show-updates', (e, info) => cb(info)),
   clearSession: (id) => ipcRenderer.invoke('service:clear-session', id),
 
   onRevealed: (cb) => ipcRenderer.on('bubbly:revealed', (e, data) => cb(data)),
