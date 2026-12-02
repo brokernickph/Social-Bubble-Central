@@ -20,8 +20,12 @@ All notable changes to Social Bubble Central (originally "Bubbly"). Compared aga
   a one-time tip suggests the mobile layout or a wider panel. Toggle in
   Settings → Dock → *Fit pages to the panel*.
 - **Drag bubbles off the bar.** Drag any service or pinned-chat bubble off the
-  rail and drop it on the desktop: it becomes a floating bubble (as a head)
-  right where you let go. Dropping on the rail still reorders.
+  rail and drop it on the desktop: its chat window opens right there as a
+  floating bubble. Dropping on the rail still reorders.
+- **Floating bubble heads open on click.** A minimised floating bubble (the
+  round head) now moves itself when dragged, so a click reaches it and opens
+  the chat. Before, on Windows the click was taken by window dragging and the
+  head wouldn't open.
 - **Update button.** Settings → Updates checks the latest GitHub release and,
   when it's newer, *Update to x.y.z* downloads the installer, verifies its size
   and SHA-256 against the release, opens it and closes the app so it can
