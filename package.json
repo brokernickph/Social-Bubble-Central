@@ -1,6 +1,6 @@
 {
   "name": "social-bubble-central",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Social Bubble Central — all your chats (WhatsApp, Messenger, Discord, Telegram, Teams and more) in one quiet bubble rail on the edge of your screen.",
   "main": "main.js",
   "scripts": {
