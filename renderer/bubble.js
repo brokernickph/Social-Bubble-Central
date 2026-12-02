@@ -25,7 +25,8 @@ const fillIcon = (el) => (isChat ? fillChatIcon(el, { name: svc.chatName }, svc)
 // ---------------------------------------------------------------------------
 // Build UI
 // ---------------------------------------------------------------------------
-const label = isChat ? `${svc.chatName} · ${svc.name}` : (svc.name || 'Chat');
+const svcName = svc.account ? `${svc.name} · ${svc.account}` : (svc.name || 'Chat');
+const label = isChat ? `${svc.chatName} · ${svcName}` : svcName;
 document.title = `${label} — Bubbly`;
 document.getElementById('bar-name').textContent = label;
 document.getElementById('head').title = `${label} — drag to move · click to open`;
@@ -110,7 +111,7 @@ function updateBadge() {
   // A pinned chat only knows its service's total, not this conversation's own
   // count, so it shows a plain dot ("something new in Messenger") instead.
   badge.classList.toggle('dot', isChat);
-  badge.title = isChat ? `${shown} unread in ${svc.name}` : '';
+  badge.title = isChat ? `${shown} unread in ${svcName}` : '';
   badge.textContent = isChat ? '' : (shown > 99 ? '99+' : String(shown));
 }
 

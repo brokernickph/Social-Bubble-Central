@@ -304,6 +304,37 @@ function serverServiceUrl(input, cat) {
   return u.origin + path;
 }
 
+// ---- Multiple accounts of one service ----
+// Each service entry has its own login (partition "persist:<id>"), so a second
+// WhatsApp is just another entry of the same type with an account label.
+
+// "WhatsApp" or "WhatsApp · Work"
+function svcLabel(svc) {
+  if (!svc) return '';
+  return svc.account ? `${svc.name} · ${svc.account}` : svc.name;
+}
+
+// The other accounts of the same service (custom sites never group).
+function accountsOf(services, svc) {
+  if (!svc || svc.type === 'custom') return svc ? [svc] : [];
+  return services.filter((s) => s.type === svc.type);
+}
+
+// Default name for a new account: "Account 2", "Account 3", … (first unused).
+function nextAccountLabel(services, type) {
+  const used = new Set(services.filter((s) => s.type === type).map((s) => (s.account || '').toLowerCase()));
+  for (let n = 2; ; n++) if (!used.has(`account ${n}`)) return `Account ${n}`;
+}
+
+// Short tag for the bubble badge: "Work" -> "W", "Account 2" -> "2", "acme.com" -> "A".
+function accountTag(account) {
+  const a = String(account || '').trim();
+  if (!a) return '';
+  const num = /(\d+)\s*$/.exec(a);
+  if (num && /^account\b/i.test(a)) return num[1].slice(-2);
+  return a.replace(/^[^\p{L}\p{N}]+/u, '').charAt(0).toUpperCase() || '?';
+}
+
 function catalogByType(type) {
   return CATALOG.find((c) => c.type === type) || null;
 }
@@ -334,5 +365,6 @@ function nextZoom(current, key, type) {
 
 if (typeof module !== 'undefined') module.exports = {
     CATALOG, CATALOG_GROUPS, catalogByType, catalogTweaks, nextZoom, titleUnread,
-    chatNameFromTitle, isPinnableChatUrl, serverServiceUrl
+    chatNameFromTitle, isPinnableChatUrl, serverServiceUrl,
+    svcLabel, accountsOf, nextAccountLabel, accountTag
   };

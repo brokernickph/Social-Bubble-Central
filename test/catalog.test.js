@@ -98,3 +98,30 @@ test('the catalog covers the major web chat services', () => {
     assert.ok(catalogByType(t), t);
   }
 });
+
+const { svcLabel, accountsOf, nextAccountLabel, accountTag } = require('../renderer/catalog.js');
+
+test('account labels and grouping', () => {
+  const s = [
+    { id: 'a', type: 'whatsapp', name: 'WhatsApp' },
+    { id: 'b', type: 'whatsapp', name: 'WhatsApp', account: 'Work' },
+    { id: 'c', type: 'telegram', name: 'Telegram' },
+    { id: 'd', type: 'custom', name: 'Forum' },
+    { id: 'e', type: 'custom', name: 'Wiki' }
+  ];
+  assert.equal(svcLabel(s[0]), 'WhatsApp');
+  assert.equal(svcLabel(s[1]), 'WhatsApp · Work');
+  assert.deepEqual(accountsOf(s, s[0]).map((x) => x.id), ['a', 'b']);
+  assert.deepEqual(accountsOf(s, s[3]).map((x) => x.id), ['d']);   // custom sites don't group
+  assert.equal(nextAccountLabel(s, 'whatsapp'), 'Account 2');
+  assert.equal(nextAccountLabel([...s, { type: 'whatsapp', account: 'Account 2' }], 'whatsapp'), 'Account 3');
+});
+
+test('accountTag makes a short bubble badge', () => {
+  assert.equal(accountTag('Work'), 'W');
+  assert.equal(accountTag('personal'), 'P');
+  assert.equal(accountTag('Account 2'), '2');
+  assert.equal(accountTag('Account 12'), '12');
+  assert.equal(accountTag('#ops'), 'O');
+  assert.equal(accountTag(''), '');
+});

@@ -75,6 +75,11 @@ Every service runs as its real web app in its own separate, sandboxed session. L
 **New layouts**
 • Horizontal bar along the top or bottom, or the classic side rail
 
+**Multiple accounts**
+• Add a second account of any service: Work and Personal WhatsApp side by side
+• Each account has its own private login, name and badge
+• Switch accounts in one click, sign out of just one, or remove it
+
 **29 chat services**
 • New: Microsoft Teams, Google Messages, Google Voice, Bluesky, VK, Zalo, WeChat, Zoom Team Chat, Webex, Element, Wire and DingTalk
 • Bring your own server: Mattermost, Rocket.Chat, Zulip and Mastodon

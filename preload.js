@@ -20,6 +20,8 @@ contextBridge.exposeInMainWorld('bubbly', {
   listDetached: () => ipcRenderer.invoke('service:list-detached'),
   closeDetached: (id) => ipcRenderer.invoke('service:close-detached', id),
   setZoom: (id, zoom) => ipcRenderer.invoke('service:set-zoom', { id, zoom }),
+  confirm: (message, detail, okLabel) => ipcRenderer.invoke('service:confirm', { message, detail, okLabel }),
+  clearSession: (id) => ipcRenderer.invoke('service:clear-session', id),
 
   onRevealed: (cb) => ipcRenderer.on('bubbly:revealed', (e, data) => cb(data)),
   onBlur: (cb) => ipcRenderer.on('bubbly:blur', () => cb()),

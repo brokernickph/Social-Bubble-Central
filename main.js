@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, Tray, Menu, nativeImage, nativeTheme, ipcMain, screen, shell, globalShortcut, webContents } = require('electron');
+const { app, BrowserWindow, Tray, Menu, nativeImage, nativeTheme, ipcMain, screen, shell, globalShortcut, webContents, session, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { displayAccelerator, isValidAccelerator } = require('./renderer/hotkey.js');
@@ -745,6 +745,37 @@ ipcMain.handle('service:close-detached', (e, id) => {
 });
 
 // [{ id, count }] — the count lets the rail badge bubbles restored before it loaded.
+// ---- Accounts: each service entry's login lives in partition "persist:<id>" ----
+// Ask before something that signs an account out or deletes it.
+ipcMain.handle('service:confirm', async (e, { message, detail, okLabel }) => {
+  const host = BrowserWindow.fromWebContents(e.sender) || win;
+  const { response } = await dialog.showMessageBox(host, {
+    type: 'question',
+    buttons: ['Cancel', String(okLabel || 'OK')],
+    defaultId: 1,
+    cancelId: 0,
+    noLink: true,
+    message: String(message || ''),
+    detail: String(detail || '')
+  });
+  return response === 1;
+});
+
+// Delete one account's saved login (cookies, storage, cache) and reload anything
+// still showing it, so it comes back at the sign-in page.
+ipcMain.handle('service:clear-session', async (e, id) => {
+  if (!/^[\w-]+$/.test(String(id))) return false;
+  const ses = session.fromPartition('persist:' + id);
+  await ses.clearStorageData();
+  await ses.clearCache();
+  for (const wc of webContents.getAllWebContents()) {
+    if (wc.getType() === 'webview' && wc.session === ses && !wc.isDestroyed()) {
+      try { wc.reload(); } catch { /* gone */ }
+    }
+  }
+  return true;
+});
+
 ipcMain.handle('service:list-detached', () =>
   [...detached.keys()].map((id) => ({ id, count: detachedUnread.get(id) || 0 })));
 

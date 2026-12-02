@@ -11,6 +11,14 @@ Store-ready screenshots and listing copy for this release are in
 ![Rail before and after](docs/screenshots/0-rail-before-after.png)
 
 ### Added
+- **Multiple accounts per service.** Add a second (third, …) account of any
+  service from its right-click menu, from Settings → Services, or by picking the
+  service again in *Add a service*. Each account keeps its own private login,
+  has a name (*Work*, *Personal*…) shown on a badge on its bubble and in the
+  panel title, and a switcher under the panel header moves between accounts
+  with their unread counts. *Rename account* and *Sign out* (deletes only that
+  account's saved login) are in the right-click menu. Self-hosted services are
+  named after their server address.
 - **17 more chat services (29 in all).** Google Messages, Google Voice,
   Bluesky Chat, VK Messenger, Zalo, WeChat, Microsoft Teams (work/school and
   personal), Zoom Team Chat, Webex, Element (Matrix), Wire and DingTalk, plus
@@ -62,6 +70,8 @@ Store-ready screenshots and listing copy for this release are in
   zoom steps and shortcut recording.
 
 ### Fixed
+- **Removing a service left its login on disk.** Removing now asks first and
+  deletes that account's saved login data.
 - **Horizontal bar squeezed when switching layout with the panel open.** The
   bar stayed as narrow as the panel and cut off bubbles; the window now widens
   to fit the bar.
@@ -99,7 +109,7 @@ Store-ready screenshots and listing copy for this release are in
 
 | | |
 | --- | --- |
-| ![29 chat services](docs/screenshots/14-services.png) | |
+| ![29 chat services](docs/screenshots/14-services.png) | ![Multiple accounts](docs/screenshots/15-multiple-accounts.png) |
 | ![Themes](docs/screenshots/11-themes.png) | ![Appearance settings](docs/screenshots/12-appearance-settings.png) |
 | ![Corners and bubble shape](docs/screenshots/13-corners-and-shapes.png) | |
 | ![Logos and pinned chats](docs/screenshots/1-overview.png) | ![Open a pinned chat](docs/screenshots/6-pinned-chat-open.png) |

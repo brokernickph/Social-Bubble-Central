@@ -830,3 +830,63 @@ button.primary.big { padding: 13px 34px; font-size: 15px; border-radius: calc(14
 .search-input:focus { border-color: var(--accent); }
 .name-card .hint { margin-top: -6px; }
 .catalog-card small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ---- multiple accounts ---- */
+.bubble .acct-tag {
+  position: absolute;
+  left: -4px;
+  bottom: -3px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: calc(6px * var(--round));
+  background: var(--surface);
+  color: var(--text);
+  border: 2px solid var(--ring);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+  pointer-events: none;
+}
+#account-bar {
+  display: flex;
+  gap: 6px;
+  padding: 7px 10px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--stroke);
+  background: var(--header-tint);
+  flex-shrink: 0;
+  scrollbar-width: none;
+}
+#account-bar[hidden] { display: none; }
+#account-bar::-webkit-scrollbar { display: none; }
+.acct-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 5px 11px;
+  border-radius: calc(14px * var(--round));
+  border: 1px solid var(--stroke);
+  background: var(--bg-soft);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.acct-chip:hover { color: var(--text); background: var(--bg-softer); }
+.acct-chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.acct-chip.add { border-style: dashed; }
+.acct-count {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}

@@ -2,7 +2,7 @@
 
 /* global CATALOG, catalogByType, applyTweaks, nextZoom, titleUnread, acceleratorFromEvent, displayAccelerator,
           fillServiceIcon, fillChatIcon, newIcon, chatNameFromTitle, isPinnableChatUrl,
-          CATALOG_GROUPS, serverServiceUrl,
+          CATALOG_GROUPS, serverServiceUrl, svcLabel, accountsOf, nextAccountLabel, accountTag,
           THEMES, ACCENTS, SYSTEM_THEME, BUBBLE_SHAPES, APPEARANCE_DEFAULTS, resolveTheme, applyTheme,
           onSystemThemeChange, normalizeAppearance */
 
@@ -184,7 +184,7 @@ async function detachService(id) {
   destroyWebview(id);                 // stop the in-panel copy so it isn't running twice
   unread.set(id, keep);
   await window.bubbly.detachService(id);
-  toast(`${svc.name} popped out as a floating bubble`);
+  toast(`${svcLabel(svc)} popped out as a floating bubble`);
 
   // leave the panel showing something sensible
   if (activeId === id) {
@@ -207,7 +207,7 @@ function updateHeader() {
   const chat = svc && activeChatId ? getChat(svc.id, activeChatId) : null;
   panelIcon.innerHTML = '';
   if (svc) {
-    panelName.textContent = chat ? `${chat.name} · ${svc.name}` : svc.name;
+    panelName.textContent = chat ? `${chat.name} · ${svcLabel(svc)}` : svcLabel(svc);
     panelIcon.appendChild(newIcon('hdr-icon', (el) => (chat ? fillChatIcon(el, chat, svc) : fillServiceIcon(el, svc))));
   } else {
     const titles = { settings: 'Settings', add: 'Add a service', onboarding: 'Welcome', empty: 'Bubbly' };
@@ -217,6 +217,7 @@ function updateHeader() {
   document.getElementById('btn-detach').style.display = svc ? '' : 'none';
   document.getElementById('btn-external').style.display = svc ? '' : 'none';
   document.getElementById('btn-pin').style.display = svc ? '' : 'none';
+  renderAccountBar(svc);
 
   // highlight the rail nav item whose view is showing (so it reads as a toggle)
   const open = expandedState ? currentView : null;
@@ -259,7 +260,7 @@ function ensureWebview(svc) {
 
   wv.addEventListener('did-fail-load', (e) => {
     if (e.errorCode !== -3 && e.isMainFrame) {
-      toast(`${svc.name} failed to load — right-click its bubble to reload`);
+      toast(`${svcLabel(svc)} failed to load — right-click its bubble to reload`);
     }
   });
 
@@ -331,6 +332,8 @@ function setUnread(id, count, opts = {}) {
   if (count === prev) return;
   unread.set(id, count);
   updateBadge(id);
+  const shown = activeId && currentView === 'service' && getSvc(activeId);
+  if (shown && shown.type === svc.type) renderAccountBar(shown);   // counts on the account chips
 
   const settled = Date.now() - (baseline.get(id) || 0) > 15000;
   const increased = !svc.muted && (opts.increased ?? (count > prev && settled));
@@ -352,7 +355,7 @@ function zoomService(id, key) {
     wv.setZoomFactor(z);
     svc.zoom = z;
     window.bubbly.setZoom(id, z);
-    toast(`${svc.name} zoom ${Math.round(z * 100)}%`);
+    toast(`${svcLabel(svc)} zoom ${Math.round(z * 100)}%`);
   } catch { /* not ready */ }
 }
 
@@ -419,7 +422,7 @@ function serviceBubble(svc) {
   b.dataset.id = svc.id;
   const isDetached = detachedIds.has(svc.id);
   const pinned = (svc.chats || []).length;
-  b.title = (isDetached ? `${svc.name} (floating bubble — click to show)` : svc.name)
+  b.title = (isDetached ? `${svcLabel(svc)} (floating bubble — click to show)` : svcLabel(svc))
     + (pinned && svc.chatsHidden ? ` · ${pinned} pinned chat${pinned > 1 ? 's' : ''} hidden` : '');
   b.draggable = true;
   if (svc.id === activeId && expandedState && !activeChatId) b.classList.add('active');
@@ -431,6 +434,12 @@ function serviceBubble(svc) {
   badge.className = 'badge';
   badge.hidden = true;
   b.appendChild(badge);
+  if (svc.account) {
+    const tag = document.createElement('span');
+    tag.className = 'acct-tag';
+    tag.textContent = accountTag(svc.account);
+    b.appendChild(tag);
+  }
   if (isDetached) b.appendChild(detachDot());
 
   b.addEventListener('click', () => {
@@ -453,7 +462,7 @@ function chatBubble(svc, chat) {
   b.className = 'bubble chat';
   b.dataset.chat = key;
   const isDetached = detachedIds.has(key);
-  b.title = `${chat.name} · ${svc.name}` + (isDetached ? ' (floating bubble — click to show)' : '');
+  b.title = `${chat.name} · ${svcLabel(svc)}` + (isDetached ? ' (floating bubble — click to show)' : '');
   if (svc.id === activeId && chat.id === activeChatId && expandedState) b.classList.add('active');
   if (isDetached) b.classList.add('detached');
   b.appendChild(newIcon('monogram chat-icon', (el) => fillChatIcon(el, chat, svc)));
@@ -483,12 +492,16 @@ async function bubbleMenu(svc) {
   const floating = detachedIds.has(svc.id);
   const pinned = (svc.chats || []).length;
   const items = [
-    { label: `Open ${svc.name}`, value: 'open' },
+    { label: `Open ${svcLabel(svc)}`, value: 'open' },
     floating
       ? { label: 'Show floating bubble', value: 'focus-detached' }
       : { label: 'Pop out as floating bubble', value: 'detach' },
     { label: 'Pin the chat that’s open…', value: 'pin', enabled: !floating },
     ...(pinned ? [{ label: svc.chatsHidden ? `Show pinned chats (${pinned})` : 'Hide pinned chats', value: 'toggle-chats' }] : []),
+    { type: 'separator' },
+    ...(svc.type !== 'custom' ? [{ label: `Add another ${svc.name} account\u2026`, value: 'add-account' }] : []),
+    ...(svc.account || accountsOf(settings.services, svc).length > 1 ? [{ label: 'Rename account\u2026', value: 'rename-account' }] : []),
+    { label: 'Sign out\u2026', value: 'sign-out' },
     { type: 'separator' },
     { label: 'Reload', value: 'reload' },
     { label: svc.muted ? 'Unmute notifications' : 'Mute notifications', value: 'mute' },
@@ -511,6 +524,15 @@ async function bubbleMenu(svc) {
       await openService(svc.id, { keepChat: true });
       pinCurrentChat();
       break;
+    case 'add-account':
+      addAccount(svc);
+      break;
+    case 'rename-account':
+      renameAccount(svc);
+      break;
+    case 'sign-out':
+      signOutAccount(svc);
+      break;
     case 'toggle-chats':
       svc.chatsHidden = !svc.chatsHidden;
       await saveServices();
@@ -526,7 +548,7 @@ async function bubbleMenu(svc) {
       await window.bubbly.saveSettings({ services: settings.services });
       renderBubbles();
       pushTotal();
-      toast(svc.muted ? `${svc.name} muted` : `${svc.name} unmuted`);
+      toast(svc.muted ? `${svcLabel(svc)} muted` : `${svcLabel(svc)} unmuted`);
       break;
     case 'external': {
       const wv = webviews.get(svc.id);
@@ -670,9 +692,13 @@ function askText({ title, value = '', okLabel = 'OK', placeholder = '', hint = '
   });
 }
 
-function removeService(id) {
+async function removeService(id, { confirm = true } = {}) {
   const svc = getSvc(id);
   if (!svc) return;
+  if (confirm && !(await window.bubbly.confirm(
+    `Remove ${svcLabel(svc)}?`,
+    'This signs it out and deletes its saved login on this computer. Its pinned chats are removed too.',
+    'Remove'))) return;
   destroyWebview(id);
   for (const key of [...detachedIds]) {   // also close its floating bubble(s), chats included
     if (key === id || key.startsWith(id + '~')) {
@@ -690,11 +716,86 @@ function removeService(id) {
   }
   renderBubbles();
   renderSettingsServices();
-  toast(`${svc.name} removed`);
+  toast(`${svcLabel(svc)} removed`);
   pushTotal();
+  window.bubbly.clearSession(id);      // its login data is no longer needed
 }
 
-function addService(entry) {
+// ---------------------------------------------------------------------------
+// Multiple accounts of one service
+// ---------------------------------------------------------------------------
+async function addAccount(svc) {
+  const label = await askText({
+    title: `Add another ${svc.name} account`,
+    hint: 'A name to tell your accounts apart, e.g. Work or Personal',
+    value: nextAccountLabel(settings.services, svc.type),
+    okLabel: 'Add',
+    maxLength: 24
+  });
+  if (!label) return null;
+  // the first account gets a name too, so the two can be told apart
+  for (const s of accountsOf(settings.services, svc)) if (!s.account) s.account = 'Account 1';
+  const cat = catalogByType(svc.type);
+  const added = addService({ ...svc, url: cat && cat.url ? cat.url : svc.url }, { account: label });
+  toast(`${svcLabel(added)} added — sign in to your other account there`);
+  openService(added.id);
+  return added;
+}
+
+async function renameAccount(svc) {
+  const label = await askText({
+    title: `Name this ${svc.name} account`,
+    hint: 'Shown on its bubble and in the panel',
+    value: svc.account || '',
+    okLabel: 'Save',
+    maxLength: 24
+  });
+  if (!label) return;
+  svc.account = label;
+  await saveServices();
+  updateHeader();
+}
+
+async function signOutAccount(svc) {
+  if (!(await window.bubbly.confirm(
+    `Sign out of ${svcLabel(svc)}?`,
+    'Its saved login on this computer is deleted, and it shows the sign-in page again. Your other accounts aren\u2019t affected.',
+    'Sign out'))) return;
+  await window.bubbly.clearSession(svc.id);
+  toast(`Signed out of ${svcLabel(svc)}`);
+}
+
+// Account switcher under the panel header, when a service has several accounts.
+function renderAccountBar(svc) {
+  const bar = document.getElementById('account-bar');
+  bar.innerHTML = '';
+  const accts = svc && currentView === 'service' ? accountsOf(settings.services, svc) : [];
+  bar.hidden = accts.length < 2;
+  if (bar.hidden) return;
+  for (const a of accts) {
+    const chip = document.createElement('button');
+    chip.className = 'acct-chip' + (a.id === svc.id ? ' on' : '');
+    chip.textContent = a.account || a.name;
+    chip.title = detachedIds.has(a.id) ? `${svcLabel(a)} (floating bubble)` : `Switch to ${svcLabel(a)}`;
+    const n = unread.get(a.id) || 0;
+    if (n > 0 && !a.muted) {
+      const b = document.createElement('span');
+      b.className = 'acct-count';
+      b.textContent = n > 99 ? '99+' : String(n);
+      chip.appendChild(b);
+    }
+    chip.addEventListener('click', () => openService(a.id));
+    bar.appendChild(chip);
+  }
+  const add = document.createElement('button');
+  add.className = 'acct-chip add';
+  add.textContent = '+ Account';
+  add.title = `Add another ${svc.name} account`;
+  add.addEventListener('click', () => addAccount(svc));
+  bar.appendChild(add);
+}
+
+function addService(entry, { account } = {}) {
   const id = entry.type + '-' + Math.random().toString(36).slice(2, 8);
   const svc = {
     id,
@@ -704,7 +805,12 @@ function addService(entry) {
     color: entry.color || '#7c5cff',
     muted: false
   };
-  settings.services.push(svc);
+  if (account) svc.account = account;
+  // a further account of a service sits right after the ones already there
+  let at = -1;
+  if (entry.type !== 'custom') settings.services.forEach((s, i) => { if (s.type === entry.type) at = i; });
+  if (at >= 0) settings.services.splice(at + 1, 0, svc);
+  else settings.services.push(svc);
   window.bubbly.saveSettings({ services: settings.services });
   renderBubbles();
   renderSettingsServices();
@@ -784,6 +890,9 @@ function buildOnboarding() {
 // Add a catalog service; ones you host yourself first ask for the server address.
 async function pickCatalogService(cat) {
   let url = cat.url;
+  // Already have this service (and it isn't a self-hosted one)? Add another account.
+  const existing = !cat.server && settings.services.find((s) => s.type === cat.type);
+  if (existing) { await addAccount(existing); return; }
   if (cat.server) {
     const typed = await askText({
       title: `Add ${cat.name}`,
@@ -796,8 +905,14 @@ async function pickCatalogService(cat) {
     url = serverServiceUrl(typed, cat);
     if (!url) { toast('That doesn’t look like a web address'); return; }
   }
-  const svc = addService({ ...cat, url });
-  toast(`${cat.name} added`);
+  // Self-hosted: a second server of the same kind is labelled by its address.
+  let account;
+  if (cat.server && settings.services.some((s) => s.type === cat.type)) {
+    account = new URL(url).hostname;
+    for (const s of settings.services) if (s.type === cat.type && !s.account) s.account = new URL(s.url).hostname;
+  }
+  const svc = addService({ ...cat, url }, { account });
+  toast(`${svcLabel(svc)} added`);
   openService(svc.id);
 }
 
@@ -908,7 +1023,7 @@ function renderSettingsServices() {
     row.appendChild(iconNode(svc, 'dot'));
     const name = document.createElement('span');
     name.className = 'svc-name';
-    name.textContent = svc.name;
+    name.textContent = svcLabel(svc);
     row.appendChild(name);
 
     const mute = document.createElement('button');
@@ -924,6 +1039,15 @@ function renderSettingsServices() {
       pushTotal();
     });
     row.appendChild(mute);
+
+    if (svc.type !== 'custom') {
+      const more = document.createElement('button');
+      more.className = 'icon-btn';
+      more.title = `Add another ${svc.name} account`;
+      more.textContent = '+';
+      more.addEventListener('click', () => addAccount(svc));
+      row.appendChild(more);
+    }
 
     const del = document.createElement('button');
     del.className = 'icon-btn danger';
@@ -1297,7 +1421,7 @@ window.bubbly.onReattached((id) => {
   const svc = getSvc(id);
   if (svc) {
     ensureWebview(svc);              // keep tracking its unreads from the panel again
-    toast(`${svc.name} is back in Bubbly`);
+    toast(`${svcLabel(svc)} is back in Bubbly`);
   }
 });
 
