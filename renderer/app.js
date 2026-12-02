@@ -2,6 +2,7 @@
 
 /* global CATALOG, catalogByType, applyTweaks, nextZoom, titleUnread, acceleratorFromEvent, displayAccelerator,
           fillServiceIcon, fillChatIcon, newIcon, chatNameFromTitle, isPinnableChatUrl,
+          CATALOG_GROUPS, serverServiceUrl,
           THEMES, ACCENTS, SYSTEM_THEME, BUBBLE_SHAPES, APPEARANCE_DEFAULTS, resolveTheme, applyTheme,
           onSystemThemeChange, normalizeAppearance */
 
@@ -628,12 +629,21 @@ function unpinChat(svcId, chatId) {
 // Small in-panel dialog asking for a chat name. Resolves with the name or null.
 let dialogOpen = false;
 function askChatName(title, value, okLabel) {
+  return askText({ title, value, okLabel, placeholder: 'Chat name (e.g. Sam)', maxLength: 40 });
+}
+
+function askText({ title, value = '', okLabel = 'OK', placeholder = '', hint = '', maxLength = 40 }) {
   const box = document.getElementById('name-dialog');
   const input = document.getElementById('name-input');
   const ok = document.getElementById('name-ok');
   const cancel = document.getElementById('name-cancel');
+  const hintEl = document.getElementById('name-hint');
   document.getElementById('name-title').textContent = title;
+  hintEl.textContent = hint;
+  hintEl.hidden = !hint;
   ok.textContent = okLabel;
+  input.placeholder = placeholder;
+  input.maxLength = maxLength;
   input.value = value || '';
   box.hidden = false;
   dialogOpen = true;
@@ -648,7 +658,7 @@ function askChatName(title, value, okLabel) {
       input.removeEventListener('keydown', onKey);
       resolve(v);
     };
-    const onOk = () => { const v = input.value.trim().slice(0, 40); if (v) done(v); else input.focus(); };
+    const onOk = () => { const v = input.value.trim().slice(0, maxLength); if (v) done(v); else input.focus(); };
     const onCancel = () => done(null);
     const onKey = (e) => {
       if (e.key === 'Enter') { e.preventDefault(); onOk(); }
@@ -709,10 +719,17 @@ function catalogCard(cat, { selectable } = {}) {
   const card = document.createElement('div');
   card.className = 'catalog-card';
   card.dataset.type = cat.type;
+  card.dataset.search = `${cat.name} ${cat.type} ${cat.note || ''}`.toLowerCase();
   card.appendChild(iconNode(cat, 'dot'));
   const label = document.createElement('span');
   label.textContent = cat.name;
   card.appendChild(label);
+  if (cat.note || cat.server) {
+    card.title = cat.server ? `${cat.name} — enter your server's address` : cat.note;
+    const note = document.createElement('small');
+    note.textContent = cat.server ? 'Your server' : cat.note;
+    card.appendChild(note);
+  }
   if (selectable) {
     card.addEventListener('click', () => {
       card.classList.toggle('selected');
@@ -723,10 +740,34 @@ function catalogCard(cat, { selectable } = {}) {
   return card;
 }
 
+// The catalog as titled sections (Messaging, Social, Work & teams, Your own server).
+function renderCatalog(container, { selectable = false, skipGroups = [], onPick } = {}) {
+  container.innerHTML = '';
+  container.classList.remove('catalog-grid');
+  for (const g of CATALOG_GROUPS) {
+    if (skipGroups.includes(g.id)) continue;
+    const items = CATALOG.filter((c) => (c.group || 'messaging') === g.id);
+    if (!items.length) continue;
+    const section = document.createElement('div');
+    section.className = 'catalog-section';
+    const h = document.createElement('h3');
+    h.textContent = g.name;
+    section.appendChild(h);
+    const grid = document.createElement('div');
+    grid.className = 'catalog-grid';
+    for (const cat of items) {
+      const card = catalogCard(cat, { selectable });
+      if (onPick) card.addEventListener('click', () => onPick(cat));
+      grid.appendChild(card);
+    }
+    section.appendChild(grid);
+    container.appendChild(section);
+  }
+}
+
 function buildOnboarding() {
-  const grid = document.getElementById('onboard-grid');
-  grid.innerHTML = '';
-  for (const cat of CATALOG) grid.appendChild(catalogCard(cat, { selectable: true }));
+  // Self-hosted services need an address, so they're added later from "+".
+  renderCatalog(document.getElementById('onboard-grid'), { selectable: true, skipGroups: ['server'] });
 
   document.getElementById('onboard-start').addEventListener('click', async () => {
     const picked = [...document.querySelectorAll('#onboard-grid .selected')]
@@ -740,18 +781,46 @@ function buildOnboarding() {
   });
 }
 
-function buildAddView() {
-  const grid = document.getElementById('add-grid');
-  grid.innerHTML = '';
-  for (const cat of CATALOG) {
-    const card = catalogCard(cat);
-    card.addEventListener('click', () => {
-      const svc = addService(cat);
-      toast(`${cat.name} added`);
-      openService(svc.id);
+// Add a catalog service; ones you host yourself first ask for the server address.
+async function pickCatalogService(cat) {
+  let url = cat.url;
+  if (cat.server) {
+    const typed = await askText({
+      title: `Add ${cat.name}`,
+      hint: `The address of your ${cat.name} server`,
+      placeholder: cat.server.placeholder,
+      okLabel: 'Add',
+      maxLength: 200
     });
-    grid.appendChild(card);
+    if (!typed) return;
+    url = serverServiceUrl(typed, cat);
+    if (!url) { toast('That doesn’t look like a web address'); return; }
   }
+  const svc = addService({ ...cat, url });
+  toast(`${cat.name} added`);
+  openService(svc.id);
+}
+
+function buildAddView() {
+  const box = document.getElementById('add-grid');
+  renderCatalog(box, { onPick: pickCatalogService });
+
+  // Search: filter cards, hide empty sections.
+  const search = document.getElementById('add-search');
+  search.addEventListener('input', () => {
+    const q = search.value.trim().toLowerCase();
+    let shown = 0;
+    for (const section of box.querySelectorAll('.catalog-section')) {
+      let any = false;
+      for (const card of section.querySelectorAll('.catalog-card')) {
+        const hit = !q || card.dataset.search.includes(q);
+        card.hidden = !hit;
+        if (hit) { any = true; shown++; }
+      }
+      section.hidden = !any;
+    }
+    document.getElementById('add-none').hidden = shown > 0;
+  });
 
   document.getElementById('custom-add').addEventListener('click', () => {
     const name = document.getElementById('custom-name').value.trim();

@@ -11,7 +11,7 @@ const icons = require('simple-icons');
 const { CATALOG } = require('../renderer/catalog.js');
 
 // catalog type -> simple-icons slug, where they differ
-const SLUG = { messenger: 'messenger', x: 'x', googlechat: 'googlechat' };
+const SLUG = { rocketchat: 'rocketdotchat' };
 
 const out = {};
 for (const c of CATALOG) {

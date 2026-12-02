@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { CATALOG, catalogByType, catalogTweaks, nextZoom, titleUnread } = require('../renderer/catalog.js');
+const { CATALOG, CATALOG_GROUPS, catalogByType, catalogTweaks, nextZoom, titleUnread, serverServiceUrl } = require('../renderer/catalog.js');
 
 test('titleUnread reads leading and trailing counts', () => {
   assert.equal(titleUnread('(3) Discord'), 3);
@@ -21,9 +21,18 @@ test('titleUnread ignores numbers that are not counts', () => {
 
 test('catalog entries are well-formed and unique', () => {
   const types = new Set();
+  const groups = new Set(CATALOG_GROUPS.map((g) => g.id));
   for (const c of CATALOG) {
     assert.ok(c.type && c.name && c.color, `incomplete entry ${c.type}`);
-    assert.match(c.url, /^https:\/\//);
+    assert.ok(groups.has(c.group), `${c.type} has no known group`);
+    if (c.server) {
+      assert.ok(!c.url, `${c.type}: self-hosted entries take their address from the user`);
+      assert.match(c.server.placeholder, /^https:\/\//);
+      assert.match(c.server.path, /^\//);
+    } else {
+      assert.match(c.url, /^https:\/\//, c.type);
+      assert.ok(c.domain, `${c.type} needs a domain for its icon`);
+    }
     assert.ok(!types.has(c.type), `duplicate type ${c.type}`);
     types.add(c.type);
   }
@@ -70,4 +79,22 @@ test('services that use one address for every chat are marked', () => {
   assert.ok(catalogByType('whatsapp').noChatLinks);
   assert.ok(catalogByType('snapchat').noChatLinks);
   assert.ok(!catalogByType('messenger').noChatLinks);
+});
+
+test('serverServiceUrl builds the address for self-hosted services', () => {
+  const rc = catalogByType('rocketchat');
+  assert.equal(serverServiceUrl('chat.acme.com', rc), 'https://chat.acme.com/home');
+  assert.equal(serverServiceUrl('https://chat.acme.com/some/page?x=1', rc), 'https://chat.acme.com/home');
+  assert.equal(serverServiceUrl('http://10.0.0.5.nip.io:8065', catalogByType('mattermost')), 'http://10.0.0.5.nip.io:8065/');
+  assert.equal(serverServiceUrl('mastodon.social', catalogByType('mastodon')), 'https://mastodon.social/conversations');
+  assert.equal(serverServiceUrl('localhost', rc), null);
+  assert.equal(serverServiceUrl('', rc), null);
+  assert.equal(serverServiceUrl('javascript:alert(1)', rc), null);
+});
+
+test('the catalog covers the major web chat services', () => {
+  for (const t of ['whatsapp', 'messenger', 'instagram', 'telegram', 'discord', 'slack', 'teams', 'googlemessages',
+    'googlechat', 'bluesky', 'zoom', 'webex', 'element', 'mattermost']) {
+    assert.ok(catalogByType(t), t);
+  }
 });

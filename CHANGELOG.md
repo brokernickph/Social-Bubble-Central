@@ -11,6 +11,13 @@ Store-ready screenshots and listing copy for this release are in
 ![Rail before and after](docs/screenshots/0-rail-before-after.png)
 
 ### Added
+- **17 more chat services (29 in all).** Google Messages, Google Voice,
+  Bluesky Chat, VK Messenger, Zalo, WeChat, Microsoft Teams (work/school and
+  personal), Zoom Team Chat, Webex, Element (Matrix), Wire and DingTalk, plus
+  Mattermost, Rocket.Chat, Zulip and Mastodon, which ask for your own server's
+  address. *Add a service* is now grouped (Messaging, Social, Work & teams,
+  Your own server) with a search box. Webex and VK sign-in pop-ups now stay in
+  Bubbly so logins complete.
 - **Themes.** Settings → Appearance offers seven themes — Midnight (the
   original look), Graphite, Ocean, Sunset, Forest, Daylight and Paper — plus
   *Match system*, which follows Windows light/dark. Floating bubbles and the
@@ -92,6 +99,7 @@ Store-ready screenshots and listing copy for this release are in
 
 | | |
 | --- | --- |
+| ![29 chat services](docs/screenshots/14-services.png) | |
 | ![Themes](docs/screenshots/11-themes.png) | ![Appearance settings](docs/screenshots/12-appearance-settings.png) |
 | ![Corners and bubble shape](docs/screenshots/13-corners-and-shapes.png) | |
 | ![Logos and pinned chats](docs/screenshots/1-overview.png) | ![Open a pinned chat](docs/screenshots/6-pinned-chat-open.png) |

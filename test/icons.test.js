@@ -8,9 +8,10 @@ const { CATALOG } = require('../renderer/catalog.js');
 
 test('bundled logos cover the catalog (except brands simple-icons lacks)', () => {
   const missing = CATALOG.map((c) => c.type).filter((t) => !LOGOS[t]);
-  assert.deepEqual(missing.sort(), ['linkedin', 'slack']);
+  // brands simple-icons doesn't carry use the downloaded favicon instead
+  assert.deepEqual(missing.sort(), ['dingtalk', 'googlevoice', 'linkedin', 'slack', 'teams', 'teamslive']);
   for (const [type, logo] of Object.entries(LOGOS)) {
-    assert.match(logo.path, /^M/, `${type} path`);
+    assert.match(logo.path, /^[Mm]/, `${type} path`);
   }
 });
 

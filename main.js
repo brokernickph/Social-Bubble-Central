@@ -786,7 +786,9 @@ ipcMain.on('bubble:reveal', (e) => {
 const ZOOM_KEYS = new Set(['=', '+', '-', '_', '0']);
 const hardenedSessions = new WeakSet();
 
-const AUTH_HINTS = /accounts\.google|appleid\.apple|login\.live|login\.microsoft|facebook\.com\/(login|dialog|oauth)|oauth|signin|sign-in|auth|sso/i;
+// Sign-in pop-ups that must stay inside Bubbly (sharing the service's session)
+// so the login completes; any other link opens in the default browser.
+const AUTH_HINTS = /accounts\.google|appleid\.apple|login\.live|login\.microsoft|facebook\.com\/(login|dialog|oauth)|idbroker\.webex|id\.vk\.com|oauth\.vk\.com|zoom\.us\/(signin|google_oauth|facebook_oauth|saml)|oauth|signin|sign-in|auth|sso/i;
 
 app.on('web-contents-created', (event, contents) => {
   // Our own windows host <webview>s: make sure every one is locked down, no matter

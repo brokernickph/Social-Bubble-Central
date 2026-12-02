@@ -29,7 +29,7 @@ website or Product Hunt.
 
 **All your chats. One quiet bubble.**
 
-Bubbly puts WhatsApp, Messenger, Instagram, Discord, Telegram, Slack, X, LinkedIn and more into a slim rail of bubbles on the edge of your screen. Click a bubble to open that chat, click again to tuck it away. No more hunting through browser tabs.
+Bubbly puts 29 chat services (WhatsApp, Messenger, Instagram, Discord, Telegram, Slack, Microsoft Teams, Google Messages, X, LinkedIn and more) into a slim rail of bubbles on the edge of your screen. Running your own Mattermost, Rocket.Chat, Zulip or Mastodon server? Add that too. Click a bubble to open that chat, click again to tuck it away. No more hunting through browser tabs.
 
 **Pin the people you talk to most**
 Open a conversation and pin it. It gets its own bubble right under its app, so the chats you care about are always one click away.
@@ -54,7 +54,7 @@ Keep Bubbly as a side rail on the left or right, or turn it into a bar along the
 **Private by design**
 Every service runs as its real web app in its own separate, sandboxed session. Log in once and stay logged in; add the same service twice for two accounts. Bubbly doesn't read your messages or send them anywhere.
 
-*Bubbly is an independent app and is not affiliated with, endorsed by or sponsored by Meta, WhatsApp, Instagram, Discord, Telegram, Slack, X, LinkedIn or any other service it can show. Service names and logos belong to their owners and are used only to identify each service.*
+*Bubbly is an independent app and is not affiliated with, endorsed by or sponsored by Meta, WhatsApp, Instagram, Discord, Telegram, Slack, Microsoft, Google, X, LinkedIn or any other service it can show. Service names and logos belong to their owners and are used only to identify each service.*
 
 ---
 
@@ -75,6 +75,11 @@ Every service runs as its real web app in its own separate, sandboxed session. L
 **New layouts**
 • Horizontal bar along the top or bottom, or the classic side rail
 
+**29 chat services**
+• New: Microsoft Teams, Google Messages, Google Voice, Bluesky, VK, Zalo, WeChat, Zoom Team Chat, Webex, Element, Wire and DingTalk
+• Bring your own server: Mattermost, Rocket.Chat, Zulip and Mastodon
+• Search and categories when adding a service
+
 **More**
 • Real service logos that work offline
 • Floating chat heads come back where you left them after a restart
@@ -93,7 +98,7 @@ Every service runs as its real web app in its own separate, sandboxed session. L
 
 ## Keywords (App Store style, 100 characters)
 
-`chat,messenger,whatsapp,discord,telegram,slack,inbox,unified,dock,sidebar,bubble,chat heads,themes`
+`chat,messenger,whatsapp,discord,telegram,slack,teams,inbox,unified,dock,sidebar,bubble,chat heads`
 
 ---
 

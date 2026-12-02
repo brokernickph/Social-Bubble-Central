@@ -8,6 +8,12 @@ An edge-docked, always-on-top messenger hub for Windows. All your chats — Inst
 
 - **Edge rail** — a slim, always-on-top dock of service bubbles that hugs its content (no dead zone along the edge). Click a bubble to expand the chat panel; press `Esc` or click elsewhere to collapse it back.
 - **Themes and appearance** — Settings → Appearance: seven themes (Midnight, Graphite, Ocean, Sunset, Forest, Daylight, Paper) or *Match system* to follow Windows light/dark; an accent colour; a corner-roundness slider (square to extra-round); bubble shape (circle, rounded, square); and background opacity. Floating bubbles and the tray icon follow along; *Reset* restores the defaults. The chat sites keep their own look.
+- **29 chat services built in** — grouped and searchable in *Add a service*:
+  - *Messaging:* WhatsApp, Messenger, Telegram, Discord, Steam Chat, Google Messages, Google Voice, Zalo, WeChat
+  - *Social:* Instagram, X Messages, Reddit Chat, LinkedIn, Snapchat, Bluesky Chat, VK Messenger
+  - *Work & teams:* Slack, Google Chat, Microsoft Teams (work/school and personal), Zoom Team Chat, Webex, Element (Matrix), Wire, DingTalk
+  - *Your own server:* Mattermost, Rocket.Chat, Zulip, Mastodon — Bubbly asks for your server's address
+  - Anything else with a web version can be added as a *Custom service*. Signal, Viber, LINE, KakaoTalk, Threema and iMessage have no web version to log into, so they can't be added; Skype has been shut down.
 - **Vertical or horizontal** — Settings → Dock → Layout: a vertical rail on the left/right edge, or a horizontal bar along the top/bottom; the chat panel opens beside, above or below it.
 - **Real service logos** — bubbles show each service's logo (bundled from [Simple Icons](https://simpleicons.org), CC0), so they look right even offline. Services Simple Icons doesn't carry (Slack, LinkedIn, custom sites) use the site's favicon. Brand names and logos belong to their owners and are used only to identify each service.
 - **Pinned chats** — open a conversation and press 📌 in the panel header: it gets its own bubble right after its service's logo bubble, showing the chat's initials with a small service badge. Click it to jump straight to that conversation, or right-click to rename, pop out as a floating chat head, or unpin. Works for services with a separate link per chat (Messenger, Instagram, Discord, Telegram, X, Slack, LinkedIn…); WhatsApp and Snapchat use one address for every chat, so their chats can't be pinned. Unread counts are per service, not per chat.

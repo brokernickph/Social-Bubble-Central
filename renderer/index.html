@@ -31,6 +31,7 @@
       <div id="name-dialog" hidden>
         <div class="name-card">
           <h4 id="name-title">Pin chat</h4>
+          <p id="name-hint" class="hint" hidden></p>
           <input id="name-input" type="text" maxlength="40" placeholder="Chat name (e.g. Sam)" />
           <div class="name-actions">
             <button class="ghost-btn" id="name-cancel">Cancel</button>
@@ -66,7 +67,9 @@
         <section id="view-add" class="static-view" hidden>
           <div class="scroll-pad">
             <h2>Add a service</h2>
-            <div id="add-grid" class="catalog-grid"></div>
+            <input id="add-search" class="search-input" type="search" placeholder="Search services…" />
+            <div id="add-grid"></div>
+            <p id="add-none" class="hint" hidden>No match — add it below as a custom service.</p>
             <h3>Custom service</h3>
             <div class="custom-form">
               <input id="custom-name" type="text" placeholder="Name (e.g. My Forum)" />
