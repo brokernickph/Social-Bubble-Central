@@ -89,21 +89,38 @@ function setCollapsed(v) {
 }
 
 document.getElementById('btn-min').addEventListener('click', () => setCollapsed(true));
-document.getElementById('head').addEventListener('click', (e) => {
-  // ignore the tiny drags that end as clicks
-  if (dragMoved) { dragMoved = false; return; }
-  setCollapsed(false);
-});
 document.getElementById('btn-close').addEventListener('click', () => window.bubbleApi.close());
 document.getElementById('btn-reload').addEventListener('click', () => { try { wv.reload(); } catch { /* not ready */ } });
 
-// distinguish a real click from a drag-release on the head
-let dragMoved = false;
-let downX = 0, downY = 0;
-document.getElementById('head').addEventListener('mousedown', (e) => { downX = e.screenX; downY = e.screenY; dragMoved = false; });
-document.getElementById('head').addEventListener('mousemove', (e) => {
-  if (e.buttons && (Math.abs(e.screenX - downX) > 4 || Math.abs(e.screenY - downY) > 4)) dragMoved = true;
-});
+// The head moves its own window, so a click on it still reaches the page. (A
+// CSS drag region would swallow clicks on Windows, so the head couldn't open.)
+// Press and move = drag the bubble; press and release in place = open the chat.
+{
+  const head = document.getElementById('head');
+  let down = null;
+  head.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    down = { x: e.screenX, y: e.screenY, moved: false };
+    try { head.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }   // keep getting moves outside the small window
+    window.bubbleApi.drag('start', e.screenX, e.screenY);
+  });
+  head.addEventListener('pointermove', (e) => {
+    if (!down) return;
+    if (!down.moved && Math.hypot(e.screenX - down.x, e.screenY - down.y) < 5) return;
+    down.moved = true;
+    window.bubbleApi.drag('move', e.screenX, e.screenY);
+  });
+  const finish = (e) => {
+    if (!down) return;
+    const wasClick = !down.moved;
+    down = null;
+    window.bubbleApi.drag('end', e.screenX, e.screenY);
+    if (wasClick && e.type === 'pointerup') setCollapsed(false);
+  };
+  head.addEventListener('pointerup', finish);
+  head.addEventListener('pointercancel', finish);
+  head.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') setCollapsed(false); });
+}
 
 // Start expanded (the window opens at panel size), or as a head when the
 // bubble was dragged off the rail and dropped on the desktop.

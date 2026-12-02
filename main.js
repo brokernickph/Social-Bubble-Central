@@ -458,11 +458,14 @@ function floatTarget(id) {
 }
 
 // opts.at: screen point to open at (a bubble dragged off the rail opens there,
-// as a collapsed head centred on the drop point).
+// as its chat window, with the window's corner near the drop point).
 function createBubbleWindow(svc, opts = {}) {
   const existing = detached.get(svc.id);
   if (existing && !existing.isDestroyed()) {
-    if (opts.at) existing.setPosition(Math.round(opts.at.x - BUBBLE_HEAD / 2), Math.round(opts.at.y - BUBBLE_HEAD / 2));
+    if (opts.at) {
+      const b = existing.getBounds();
+      existing.setPosition(Math.round(opts.at.x - Math.min(40, b.width / 2)), Math.round(opts.at.y - Math.min(24, b.height / 2)));
+    }
     existing.show();
     existing.focus();
     return existing;
@@ -479,13 +482,14 @@ function createBubbleWindow(svc, opts = {}) {
     startX = saved.x;
     startY = saved.y;
   }
-  let w0 = BUBBLE_W;
-  let h0 = BUBBLE_H;
+  const w0 = BUBBLE_W;
+  const h0 = BUBBLE_H;
   if (dropped) {
+    // open the chat window where the bubble was dropped (its top-left corner near
+    // the pointer), kept fully on screen
     wa = screen.getDisplayNearestPoint({ x: Math.round(opts.at.x), y: Math.round(opts.at.y) }).workArea;
-    w0 = h0 = BUBBLE_HEAD;
-    startX = Math.round(opts.at.x - BUBBLE_HEAD / 2);
-    startY = Math.round(opts.at.y - BUBBLE_HEAD / 2);
+    startX = Math.round(opts.at.x - 40);
+    startY = Math.round(opts.at.y - 24);
   }
   startX = clamp(startX, wa.x, wa.x + wa.width - w0);
   startY = clamp(startY, wa.y, wa.y + wa.height - h0);
@@ -517,7 +521,7 @@ function createBubbleWindow(svc, opts = {}) {
 
   w.setAlwaysOnTop(true, 'screen-saver');
   w.loadFile(path.join(__dirname, 'renderer', 'bubble.html'), {
-    query: { svc: JSON.stringify(svc), collapsed: dropped ? '1' : '0', fit: settings.autoFit === false ? '0' : '1' }
+    query: { svc: JSON.stringify(svc), collapsed: '0', fit: settings.autoFit === false ? '0' : '1' }
   });
   w.once('ready-to-show', () => w.showInactive());
 
@@ -835,6 +839,23 @@ ipcMain.handle('service:set-zoom', (e, { id, zoom }) => {
   const services = settings.services.map((s) => (s.id === id ? { ...s, zoom } : s));
   applySettings({ services });
   return true;
+});
+
+// Dragging a collapsed head: the renderer reports pointer positions (screen
+// coordinates) and we move its window by the same amount.
+const headDrags = new Map();   // webContents id -> { x, y, bx, by }
+ipcMain.on('bubble:drag', (e, { phase, x, y }) => {
+  const w = BrowserWindow.fromWebContents(e.sender);
+  if (!w || w.isDestroyed() || !Number.isFinite(x) || !Number.isFinite(y)) return;
+  if (phase === 'start') {
+    const b = w.getBounds();
+    headDrags.set(e.sender.id, { x, y, bx: b.x, by: b.y });
+  } else if (phase === 'move') {
+    const d = headDrags.get(e.sender.id);
+    if (d) w.setPosition(Math.round(d.bx + x - d.x), Math.round(d.by + y - d.y));
+  } else {
+    headDrags.delete(e.sender.id);
+  }
 });
 
 ipcMain.on('bubble:focus', (e) => {
