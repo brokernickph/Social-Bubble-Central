@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Social Bubble Central: a chat bubble at the centre of a cluster of service bubbles -->
+  <defs>
+    <linearGradient id="main" x1=".15" y1=".1" x2=".85" y2=".95">
+      <stop offset="0" stop-color="#A78BFA"/><stop offset=".5" stop-color="#7C3AED"/><stop offset="1" stop-color="#5B21B6"/>
+    </linearGradient>
+    <linearGradient id="cyan" x1=".2" y1=".1" x2=".8" y2=".95"><stop offset="0" stop-color="#7DD3FC"/><stop offset="1" stop-color="#0284C7"/></linearGradient>
+    <linearGradient id="pink" x1=".2" y1=".1" x2=".8" y2=".95"><stop offset="0" stop-color="#FDA4AF"/><stop offset="1" stop-color="#E11D48"/></linearGradient>
+    <linearGradient id="green" x1=".2" y1=".1" x2=".8" y2=".95"><stop offset="0" stop-color="#86EFAC"/><stop offset="1" stop-color="#16A34A"/></linearGradient>
+    <linearGradient id="amber" x1=".2" y1=".1" x2=".8" y2=".95"><stop offset="0" stop-color="#FCD34D"/><stop offset="1" stop-color="#EA580C"/></linearGradient>
+    <linearGradient id="blue" x1=".2" y1=".1" x2=".8" y2=".95"><stop offset="0" stop-color="#93C5FD"/><stop offset="1" stop-color="#2563EB"/></linearGradient>
+    <linearGradient id="lav" x1=".2" y1=".1" x2=".8" y2=".95"><stop offset="0" stop-color="#E9D5FF"/><stop offset="1" stop-color="#A855F7"/></linearGradient>
+    <path id="bub" d="M112 66c45 0 81 33 81 76s-36 76-81 76c-11 0-22-2-31-6l-41 20 10-38c-13-13-20-32-20-52 0-43 37-76 82-76z"/>
+    <!-- gap: satellites are cut back around the main bubble -->
+    <mask id="gap" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">
+      <rect width="256" height="256" fill="#fff"/>
+      <use href="#bub" fill="#000" stroke="#000" stroke-width="20" stroke-linejoin="round"/>
+    </mask>
+  </defs>
+  <g mask="url(#gap)">
+    <circle cx="198" cy="64" r="42" fill="url(#cyan)"/>
+    <ellipse cx="185" cy="46" rx="14" ry="8" fill="#fff" opacity=".35" transform="rotate(-25 185 46)"/>
+    <circle cx="214" cy="180" r="30" fill="url(#pink)"/>
+    <circle cx="50" cy="52" r="26" fill="url(#green)"/>
+    <circle cx="238" cy="122" r="15" fill="url(#amber)"/>
+    <circle cx="132" cy="22" r="14" fill="url(#blue)"/>
+    <circle cx="160" cy="238" r="13" fill="url(#lav)"/>
+  </g>
+  <use href="#bub" fill="url(#main)"/>
+  <ellipse cx="84" cy="98" rx="28" ry="14" fill="#fff" opacity=".22" transform="rotate(-28 84 98)"/>
+  <circle cx="82" cy="142" r="11.5" fill="#fff"/><circle cx="112" cy="142" r="11.5" fill="#fff"/><circle cx="142" cy="142" r="11.5" fill="#fff"/>
+</svg>

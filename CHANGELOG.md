@@ -3,6 +3,36 @@
 All notable changes to Social Bubble Central (originally "Bubbly"). Compared against the original release
 (`0d68022`, "Initial commit: Social Bubble Central, an edge-docked floating messenger hub").
 
+## [1.2.0] — 2026-12-02
+
+![New icon](build/icon-256.png)
+
+- **TikTok and Threads added** (31 services in all), both under Social. TikTok
+  opens its messages page; Threads opens threads.com (its direct messages may
+  still need the phone app).
+- **Pages fit the panel.** Instagram, LinkedIn and other desktop sites showed a
+  sideways scrollbar in the narrow panel. Pages are now zoomed out
+  automatically until they fit (not below 60%), and re-checked when the panel
+  or a floating bubble changes size or the page navigates. Instagram and
+  LinkedIn open their mobile layout by default; any service can switch with
+  right-click → *Use mobile layout* / *Use desktop layout*. Ctrl +/− still sets
+  your own zoom and Ctrl+0 returns to automatic. If a site still doesn't fit,
+  a one-time tip suggests the mobile layout or a wider panel. Toggle in
+  Settings → Dock → *Fit pages to the panel*.
+- **Drag bubbles off the bar.** Drag any service or pinned-chat bubble off the
+  rail and drop it on the desktop: it becomes a floating bubble (as a head)
+  right where you let go. Dropping on the rail still reorders.
+- **Update button.** Settings → Updates checks the latest GitHub release and,
+  when it's newer, *Update to x.y.z* downloads the installer, verifies its size
+  and SHA-256 against the release, opens it and closes the app so it can
+  install. Checks automatically once a day (can be turned off); a red dot on the
+  Settings button and a tray menu item show when an update is ready. Portable
+  copies open the download page instead.
+- **New app icon**: a chat bubble at the centre of a cluster of service
+  bubbles. Used for the installer, the app and taskbar, the tray (with a red
+  dot when you have unread messages) and the welcome screen. Small sizes use
+  simplified drawings so the icon stays crisp at 16px.
+
 ## [1.1.0] — 2026-12-02
 
 **Renamed to Social Bubble Central**, by brokernickph. Upgrading from a "Bubbly"
@@ -113,7 +143,7 @@ Store-ready screenshots and listing copy for this release are in
 
 | | |
 | --- | --- |
-| ![29 chat services](docs/screenshots/14-services.png) | ![Multiple accounts](docs/screenshots/15-multiple-accounts.png) |
+| ![31 chat services](docs/screenshots/14-services.png) | ![Multiple accounts](docs/screenshots/15-multiple-accounts.png) |
 | ![Themes](docs/screenshots/11-themes.png) | ![Appearance settings](docs/screenshots/12-appearance-settings.png) |
 | ![Corners and bubble shape](docs/screenshots/13-corners-and-shapes.png) | |
 | ![Logos and pinned chats](docs/screenshots/1-overview.png) | ![Open a pinned chat](docs/screenshots/6-pinned-chat-open.png) |

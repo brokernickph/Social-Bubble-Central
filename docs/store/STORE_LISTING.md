@@ -29,7 +29,7 @@ website or Product Hunt.
 
 **All your chats. One quiet bubble.**
 
-Social Bubble Central puts 29 chat services (WhatsApp, Messenger, Instagram, Discord, Telegram, Slack, Microsoft Teams, Google Messages, X, LinkedIn and more) into a slim rail of bubbles on the edge of your screen. Running your own Mattermost, Rocket.Chat, Zulip or Mastodon server? Add that too. Click a bubble to open that chat, click again to tuck it away. No more hunting through browser tabs.
+Social Bubble Central puts 31 chat services (WhatsApp, Messenger, Instagram, TikTok, Threads, Discord, Telegram, Slack, Microsoft Teams, Google Messages, X, LinkedIn and more) into a slim rail of bubbles on the edge of your screen. Running your own Mattermost, Rocket.Chat, Zulip or Mastodon server? Add that too. Click a bubble to open that chat, click again to tuck it away. No more hunting through browser tabs.
 
 **Pin the people you talk to most**
 Open a conversation and pin it. It gets its own bubble right under its app, so the chats you care about are always one click away.
@@ -80,8 +80,8 @@ Every service runs as its real web app in its own separate, sandboxed session. L
 • Each account has its own private login, name and badge
 • Switch accounts in one click, sign out of just one, or remove it
 
-**29 chat services**
-• New: Microsoft Teams, Google Messages, Google Voice, Bluesky, VK, Zalo, WeChat, Zoom Team Chat, Webex, Element, Wire and DingTalk
+**31 chat services**
+• New: TikTok, Threads, Microsoft Teams, Google Messages, Google Voice, Bluesky, VK, Zalo, WeChat, Zoom Team Chat, Webex, Element, Wire and DingTalk
 • Bring your own server: Mattermost, Rocket.Chat, Zulip and Mastodon
 • Search and categories when adding a service
 

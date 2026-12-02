@@ -3,6 +3,7 @@
 /* global CATALOG, catalogByType, applyTweaks, nextZoom, titleUnread, acceleratorFromEvent, displayAccelerator,
           fillServiceIcon, fillChatIcon, newIcon, chatNameFromTitle, isPinnableChatUrl,
           CATALOG_GROUPS, serverServiceUrl, svcLabel, accountsOf, nextAccountLabel, accountTag,
+          serviceLayout, mobileUserAgent, fitToWidth, watchFit,
           THEMES, ACCENTS, SYSTEM_THEME, BUBBLE_SHAPES, APPEARANCE_DEFAULTS, resolveTheme, applyTheme,
           onSystemThemeChange, normalizeAppearance */
 
@@ -138,6 +139,8 @@ async function openService(id, { keepChat = false } = {}) {
   for (const el of viewsEl.querySelectorAll('.static-view')) el.hidden = true;
   for (const [sid, wv] of webviews) wv.classList.toggle('hidden-view', sid !== id);
   ensureWebview(svc).classList.remove('hidden-view');
+  const refit = fitters.get(id);
+  if (refit) refit();                 // make sure what's shown has no sideways scrollbar
   updateHeader();
   renderBubbles();
 }
@@ -164,26 +167,33 @@ async function openChat(svcId, chatId) {
 }
 
 // Pop a pinned chat out as its own floating bubble (shares the service's login).
-async function detachChat(svcId, chatId) {
+async function detachChat(svcId, chatId, opts = {}) {
   const chat = getChat(svcId, chatId);
   if (!chat) return;
   const key = chatKey(svcId, chatId);
-  if (detachedIds.has(key)) { window.bubbly.focusDetached(key); return; }
+  if (detachedIds.has(key)) {
+    if (opts.at) window.bubbly.detachService(key, opts); else window.bubbly.focusDetached(key);   // move it to the drop point
+    return;
+  }
   detachedIds.add(key);
-  await window.bubbly.detachService(key);
+  await window.bubbly.detachService(key, opts);
   toast(`${chat.name} popped out as a floating bubble`);
   renderBubbles();
 }
 
 // Pop a service out into its own standalone window (shares the same login).
-async function detachService(id) {
+async function detachService(id, opts = {}) {
   const svc = getSvc(id);
-  if (!svc || detachedIds.has(id)) { if (svc) window.bubbly.focusDetached(id); return; }
+  if (!svc) return;
+  if (detachedIds.has(id)) {
+    if (opts.at) window.bubbly.detachService(id, opts); else window.bubbly.focusDetached(id);   // move it to the drop point
+    return;
+  }
   detachedIds.add(id);
   const keep = unread.get(id) || 0;   // the bubble reports its own count from here on
   destroyWebview(id);                 // stop the in-panel copy so it isn't running twice
   unread.set(id, keep);
-  await window.bubbly.detachService(id);
+  await window.bubbly.detachService(id, opts);
   toast(`${svcLabel(svc)} popped out as a floating bubble`);
 
   // leave the panel showing something sensible
@@ -229,6 +239,11 @@ function updateHeader() {
 // ---------------------------------------------------------------------------
 // Webviews
 // ---------------------------------------------------------------------------
+const fitters = new Map();   // service id -> re-check its fit (see watchFit)
+const overflowTipShown = new Set();
+const DESKTOP_UA = navigator.userAgent;   // already without the Electron token (main.js)
+const MOBILE_UA = mobileUserAgent((navigator.userAgent.match(/Chrome\/([\d.]+)/) || [])[1]);
+
 function ensureWebview(svc) {
   let wv = webviews.get(svc.id);
   if (wv) return wv;
@@ -237,10 +252,24 @@ function ensureWebview(svc) {
   wv.setAttribute('partition', 'persist:' + svc.id);
   wv.setAttribute('allowpopups', '');
   wv.setAttribute('webpreferences', 'backgroundThrottling=false,contextIsolation=true,sandbox=true');
+  // Services whose desktop site is too wide for the panel get their phone layout.
+  if (serviceLayout(svc) === 'mobile') wv.setAttribute('useragent', MOBILE_UA);
   wv.classList.add('hidden-view');
   wv.src = svc.url;
   viewsEl.appendChild(wv);
   webviews.set(svc.id, wv);
+  // Zoom wide pages out until they fit the panel (no sideways scrollbar).
+  // Even the smallest readable zoom isn't enough: suggest a fix, once per service.
+  wv.addEventListener('fit-overflow', () => {
+    const cur = getSvc(svc.id);
+    if (!cur || overflowTipShown.has(svc.id) || wv.classList.contains('hidden-view')) return;
+    overflowTipShown.add(svc.id);
+    toast(serviceLayout(cur) === 'mobile'
+      ? `${svcLabel(cur)} is wider than the panel — widen it in Settings → Dock, or pop it out as a floating bubble`
+      : `${svcLabel(cur)} is wider than the panel — right-click its bubble → Use mobile layout, or widen the panel`);
+  });
+  fitters.set(svc.id, watchFit(wv, () => getSvc(svc.id) || svc, () => settings.autoFit !== false,
+    () => !wv.classList.contains('hidden-view') && expandedState));
   baseline.set(svc.id, Date.now());
 
   wv.addEventListener('page-title-updated', (e) => {
@@ -271,6 +300,7 @@ function destroyWebview(id) {
   const wv = webviews.get(id);
   if (wv) wv.remove();
   webviews.delete(id);
+  fitters.delete(id);
   titleCounts.delete(id);
   probeCounts.delete(id);
   unread.delete(id);
@@ -351,11 +381,18 @@ function zoomService(id, key) {
   const wv = webviews.get(id);
   if (!svc || !wv) return;
   try {
+    if (key === '0') {                // back to the automatic fit
+      svc.zoom = null;
+      window.bubbly.setZoom(id, null);
+      fitToWidth(wv, svc, { enabled: settings.autoFit !== false, fromBase: true })
+        .then((z) => toast(`${svcLabel(svc)} zoom: automatic${z ? ` (${Math.round(z * 100)}%)` : ''}`));
+      return;
+    }
     const z = nextZoom(wv.getZoomFactor(), key, svc.type);
     wv.setZoomFactor(z);
     svc.zoom = z;
     window.bubbly.setZoom(id, z);
-    toast(`${svcLabel(svc)} zoom ${Math.round(z * 100)}%`);
+    toast(`${svcLabel(svc)} zoom ${Math.round(z * 100)}% (Ctrl+0 for automatic)`);
   } catch { /* not ready */ }
 }
 
@@ -372,6 +409,22 @@ function updateBadge(id) {
 // ---------------------------------------------------------------------------
 let draggedId = null;
 let recordingHotkey = false;
+
+// ---- Drag a bubble off the rail to make it a floating bubble ----
+// HTML drag events report where the pointer is on screen; if the drag ends
+// outside this window, the bubble pops out right there.
+let dragPoint = null;
+function trackDragPoint(e) {
+  if (e.screenX || e.screenY) dragPoint = { x: e.screenX, y: e.screenY };
+}
+function dropPointOutside(e) {
+  const p = (e.screenX || e.screenY) ? { x: e.screenX, y: e.screenY } : dragPoint;
+  dragPoint = null;
+  if (!p) return null;
+  const inside = p.x >= window.screenX && p.x < window.screenX + window.outerWidth &&
+                 p.y >= window.screenY && p.y < window.screenY + window.outerHeight;
+  return inside ? null : p;
+}
 
 // Each service is a group: its logo bubble, then (if any) a second set of
 // smaller bubbles for the chats pinned from it. Groups drag to reorder.
@@ -447,10 +500,23 @@ function serviceBubble(svc) {
     else openService(svc.id);
   });
   b.addEventListener('contextmenu', (e) => { e.preventDefault(); bubbleMenu(svc); });
-  b.addEventListener('dragstart', () => { draggedId = svc.id; b.closest('.svc-group').classList.add('dragging'); });
-  b.addEventListener('dragend', () => {
+  b.addEventListener('dragstart', (e) => {
+    draggedId = svc.id;
+    dragPoint = null;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', svcLabel(svc));
+    b.closest('.svc-group').classList.add('dragging');
+  });
+  b.addEventListener('drag', trackDragPoint);
+  b.addEventListener('dragend', (e) => {
     b.closest('.svc-group')?.classList.remove('dragging');
     draggedId = null;
+    const at = dropPointOutside(e);
+    if (at) {                       // dropped off the rail: float it there, keep the old order
+      renderBubbles();
+      detachService(svc.id, { at });
+      return;
+    }
     persistBubbleOrder();
   });
   return b;
@@ -467,6 +533,19 @@ function chatBubble(svc, chat) {
   if (isDetached) b.classList.add('detached');
   b.appendChild(newIcon('monogram chat-icon', (el) => fillChatIcon(el, chat, svc)));
   if (isDetached) b.appendChild(detachDot());
+
+  // a pinned chat can be dragged off the rail too
+  b.draggable = true;
+  b.addEventListener('dragstart', (e) => {
+    dragPoint = null;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', chat.name);
+  });
+  b.addEventListener('drag', trackDragPoint);
+  b.addEventListener('dragend', (e) => {
+    const at = dropPointOutside(e);
+    if (at) detachChat(svc.id, chat.id, { at });
+  });
 
   b.addEventListener('click', () => {
     if (svc.id === activeId && chat.id === activeChatId && expandedState) setExpanded(false);
@@ -504,6 +583,7 @@ async function bubbleMenu(svc) {
     { label: 'Sign out\u2026', value: 'sign-out' },
     { type: 'separator' },
     { label: 'Reload', value: 'reload' },
+    { label: serviceLayout(svc) === 'mobile' ? 'Use desktop layout' : 'Use mobile layout (fits narrow panels)', value: 'layout' },
     { label: svc.muted ? 'Unmute notifications' : 'Mute notifications', value: 'mute' },
     { label: 'Open in browser', value: 'external' },
     { type: 'separator' },
@@ -541,6 +621,18 @@ async function bubbleMenu(svc) {
       if (floating) { window.bubbly.focusDetached(svc.id); break; }
       const wv = webviews.get(svc.id) || ensureWebview(svc);
       try { wv.reload(); } catch { /* not ready */ }
+      break;
+    }
+    case 'layout': {
+      svc.layout = serviceLayout(svc) === 'mobile' ? 'desktop' : 'mobile';
+      await window.bubbly.saveSettings({ services: settings.services });
+      const wv = webviews.get(svc.id);
+      if (wv) {
+        try { wv.setUserAgent(svc.layout === 'mobile' ? MOBILE_UA : DESKTOP_UA); wv.reload(); } catch { /* not ready */ }
+      }
+      toast(floating
+        ? `${svcLabel(svc)} will use its ${svc.layout} layout — close and reopen its floating bubble to apply`
+        : `${svcLabel(svc)}: ${svc.layout} layout`);
       break;
     }
     case 'mute':
@@ -825,7 +917,8 @@ function catalogCard(cat, { selectable } = {}) {
   const card = document.createElement('div');
   card.className = 'catalog-card';
   card.dataset.type = cat.type;
-  card.dataset.search = `${cat.name} ${cat.type} ${cat.note || ''}`.toLowerCase();
+  const group = (CATALOG_GROUPS.find((g) => g.id === (cat.group || 'messaging')) || {}).name || '';
+  card.dataset.search = `${cat.name} ${cat.type} ${cat.note || ''} ${group}`.toLowerCase();   // "social" finds the Social group
   card.appendChild(iconNode(cat, 'dot'));
   const label = document.createElement('span');
   label.textContent = cat.name;
@@ -956,6 +1049,7 @@ function buildAddView() {
 // Settings view
 // ---------------------------------------------------------------------------
 function syncSettingsView() {
+  renderUpdates();
   document.getElementById('app-version').textContent = settings.appVersion ? 'v' + settings.appVersion : '';
   const themeId = settings.theme || 'midnight';
   for (const card of document.querySelectorAll('#theme-grid .theme-card')) {
@@ -1002,6 +1096,7 @@ function syncSettingsView() {
   document.getElementById('tgl-blur').classList.toggle('on', settings.collapseOnBlur);
   document.getElementById('tgl-startup').classList.toggle('on', settings.launchAtStartup);
   document.getElementById('tgl-passkey').classList.toggle('on', settings.blockPasskeys !== false);
+  document.getElementById('tgl-autofit').classList.toggle('on', settings.autoFit !== false);
   if (!recordingHotkey) document.getElementById('btn-hotkey').textContent = displayAccelerator(settings.hotkey);
   document.getElementById('hotkey-warn').hidden = settings.hotkeyOk !== false;
   renderSettingsServices();
@@ -1178,8 +1273,91 @@ function buildAppearance() {
   onSystemThemeChange(() => { if (settings) applyChrome(); });
 }
 
+// ---------------------------------------------------------------------------
+// Updates (checked against the latest GitHub release; see updater.js)
+// ---------------------------------------------------------------------------
+let updateInfo = null;
+
+function renderUpdates() {
+  const status = document.getElementById('upd-status');
+  const row = document.getElementById('upd-available');
+  document.getElementById('upd-current').textContent = settings.appVersion ? 'v' + settings.appVersion : '';
+  document.getElementById('tgl-autoupdate').classList.toggle('on', settings.autoUpdateCheck !== false);
+  document.getElementById('rail-settings').classList.toggle('has-update', !!(updateInfo && updateInfo.available));
+  if (!updateInfo) return;
+  if (!updateInfo.available) {
+    row.hidden = true;
+    status.textContent = updateInfo.latest ? 'You have the latest version.' : 'No releases published yet.';
+    return;
+  }
+  row.hidden = false;
+  status.textContent = `Version ${updateInfo.latest} is available.`;
+  document.getElementById('upd-title').textContent = `Version ${updateInfo.latest} is ready`;
+  const btn = document.getElementById('btn-install-update');
+  if (updateInfo.canSelfInstall && updateInfo.installer) {
+    const mb = updateInfo.installer.size ? ` (${Math.round(updateInfo.installer.size / 1048576)} MB)` : '';
+    document.getElementById('upd-detail').textContent = `Downloads the installer${mb}, checks it, then opens it. Social Bubble Central closes while it installs; your logins and settings stay.`;
+    btn.textContent = `Update to ${updateInfo.latest}`;
+  } else {
+    document.getElementById('upd-detail').textContent = 'This copy can\u2019t update itself (portable or developer build), so this opens the download page.';
+    btn.textContent = 'Open download page';
+  }
+}
+
+function buildUpdates() {
+  const check = document.getElementById('btn-check-updates');
+  check.addEventListener('click', async () => {
+    check.disabled = true;
+    check.textContent = 'Checking\u2026';
+    const r = await window.bubbly.checkForUpdates();
+    check.disabled = false;
+    check.textContent = 'Check for updates';
+    if (!r.ok) { document.getElementById('upd-status').textContent = `Couldn\u2019t check: ${r.error}`; return; }
+    updateInfo = r.info;
+    renderUpdates();
+  });
+
+  const install = document.getElementById('btn-install-update');
+  install.addEventListener('click', async () => {
+    install.disabled = true;
+    const bar = document.getElementById('upd-progress');
+    if (updateInfo && updateInfo.canSelfInstall) { bar.hidden = false; bar.querySelector('span').textContent = 'Starting download\u2026'; }
+    const r = await window.bubbly.installUpdate();
+    install.disabled = false;
+    if (!r.ok) { bar.hidden = true; toast(`Update failed: ${r.error}`); return; }
+    if (r.started) toast('Opening the installer\u2026');
+  });
+
+  window.bubbly.onUpdateProgress(({ received, total }) => {
+    const bar = document.getElementById('upd-progress');
+    bar.hidden = false;
+    const pct = total ? Math.min(100, Math.round((received / total) * 100)) : 0;
+    bar.querySelector('i').style.width = pct + '%';
+    bar.querySelector('span').textContent = total
+      ? `Downloading\u2026 ${pct}% (${(received / 1048576).toFixed(1)} of ${(total / 1048576).toFixed(1)} MB)`
+      : `Downloading\u2026 ${(received / 1048576).toFixed(1)} MB`;
+  });
+
+  window.bubbly.onUpdateInfo(({ info, quiet }) => {
+    updateInfo = info;
+    renderUpdates();
+    if (quiet && info && info.available) toast(`Version ${info.latest} is available — update it in Settings`);
+  });
+
+  window.bubbly.onShowUpdates(async (info) => {
+    if (info) updateInfo = info;
+    await openPanelView('settings');
+    syncSettingsView();
+    document.getElementById('group-updates').scrollIntoView({ block: 'start' });
+  });
+
+  document.getElementById('tgl-autoupdate').addEventListener('click', () =>
+    window.bubbly.saveSettings({ autoUpdateCheck: settings.autoUpdateCheck === false }));
+}
+
 function buildSettingsView() {
   buildAppearance();
+  buildUpdates();
   for (const btn of document.querySelectorAll('#seg-orient button')) {
     btn.addEventListener('click', async () => {
       const orientation = btn.dataset.orient;
@@ -1247,6 +1425,9 @@ function buildSettingsView() {
       ? `Show/hide shortcut set to ${displayAccelerator(acc)}`
       : `${displayAccelerator(acc)} is taken by another app — kept ${displayAccelerator(saved.hotkey)}`);
   });
+
+  document.getElementById('tgl-autofit').addEventListener('click', () =>
+    window.bubbly.saveSettings({ autoFit: settings.autoFit === false }));
 
   document.getElementById('tgl-passkey').addEventListener('click', () => {
     const next = !(settings.blockPasskeys !== false);
@@ -1428,10 +1609,12 @@ window.bubbly.onReattached((id) => {
 
 window.bubbly.onSettingsChanged((s) => {
   const servicesChanged = JSON.stringify(s.services) !== JSON.stringify(settings.services);
+  const refit = (s.autoFit !== false) !== (settings.autoFit !== false) || s.panelWidth !== settings.panelWidth;
   settings = s;
   applyChrome();
   if (currentView === 'settings') syncSettingsView();
   if (servicesChanged) { renderBubbles(); pushTotal(); }
+  if (refit) for (const fit of fitters.values()) fit(true);   // the one on screen now, the rest when shown
 });
 
 // ---------------------------------------------------------------------------

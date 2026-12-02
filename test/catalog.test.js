@@ -94,7 +94,7 @@ test('serverServiceUrl builds the address for self-hosted services', () => {
 
 test('the catalog covers the major web chat services', () => {
   for (const t of ['whatsapp', 'messenger', 'instagram', 'telegram', 'discord', 'slack', 'teams', 'googlemessages',
-    'googlechat', 'bluesky', 'zoom', 'webex', 'element', 'mattermost']) {
+    'googlechat', 'bluesky', 'zoom', 'webex', 'element', 'mattermost', 'tiktok']) {
     assert.ok(catalogByType(t), t);
   }
 });
@@ -124,4 +124,24 @@ test('accountTag makes a short bubble badge', () => {
   assert.equal(accountTag('Account 12'), '12');
   assert.equal(accountTag('#ops'), 'O');
   assert.equal(accountTag(''), '');
+});
+
+const { fitZoom, serviceLayout, mobileUserAgent, FIT_MIN_ZOOM } = require('../renderer/catalog.js');
+
+test('fitZoom zooms out just enough, never below the readable minimum', () => {
+  assert.equal(fitZoom(430, 440, 1, 1), null);              // already fits
+  assert.equal(fitZoom(700, 440, 1, 1), 0.62);              // 440 / 700
+  assert.equal(fitZoom(1128, 440, 1, 1), FIT_MIN_ZOOM);     // would need 0.39 -> clamp
+  assert.equal(fitZoom(500, 550, 0.8, 0.8), null);          // Discord at its 0.8 base, fits
+  assert.equal(fitZoom(600, 550, 0.8, 0.8), 0.73);          // 440 device px / 600
+  assert.equal(fitZoom(0, 440, 1, 1), null);
+});
+
+test('mobile layout defaults and overrides', () => {
+  assert.equal(serviceLayout({ type: 'instagram' }), 'mobile');
+  assert.equal(serviceLayout({ type: 'linkedin' }), 'mobile');
+  assert.equal(serviceLayout({ type: 'whatsapp' }), 'desktop');
+  assert.equal(serviceLayout({ type: 'instagram', layout: 'desktop' }), 'desktop');
+  assert.equal(serviceLayout({ type: 'slack', layout: 'mobile' }), 'mobile');
+  assert.match(mobileUserAgent('131.0.6778.85'), /Android .* Chrome\/131\.0\.0\.0 Mobile Safari/);
 });

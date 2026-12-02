@@ -1,6 +1,7 @@
 'use strict';
 
-/* global catalogByType, applyTweaks, nextZoom, titleUnread, fillServiceIcon, fillChatIcon, applyTheme, onSystemThemeChange */
+/* global catalogByType, applyTweaks, nextZoom, titleUnread, fillServiceIcon, fillChatIcon, applyTheme, onSystemThemeChange,
+          serviceLayout, mobileUserAgent, fitToWidth, watchFit */
 
 const svc = JSON.parse(new URLSearchParams(location.search).get('svc') || '{}');
 
@@ -40,12 +41,17 @@ document.getElementById('btn-close').innerHTML = svg('close');
 // webview
 const wv = document.createElement('webview');
 wv.setAttribute('partition', 'persist:' + (svc.partition || svc.id));   // shares the rail's login
+if (serviceLayout(svc) === 'mobile') {
+  wv.setAttribute('useragent', mobileUserAgent((navigator.userAgent.match(/Chrome\/([\d.]+)/) || [])[1]));
+}
+const fitEnabled = new URLSearchParams(location.search).get('fit') !== '0';
 wv.setAttribute('allowpopups', '');
 wv.setAttribute('webpreferences', 'backgroundThrottling=false,contextIsolation=true,sandbox=true');
 wv.src = svc.url;
 document.getElementById('host').appendChild(wv);
 
 wv.addEventListener('dom-ready', () => applyTweaks(wv, svc));
+watchFit(wv, () => svc, () => fitEnabled);     // zoom wide pages out to fit the bubble
 
 // The rail asked this bubble to show another page of the service (a pinned chat).
 window.bubbleApi.onNavigate((url) => {
@@ -56,6 +62,12 @@ window.bubbleApi.onNavigate((url) => {
 // Ctrl +/-/0 inside the chat → zoom this bubble and remember it for the service.
 window.bubbleApi.onZoomKey((key) => {
   try {
+    if (key === '0') {                  // back to the automatic fit
+      svc.zoom = null;
+      window.bubbleApi.setZoom(svc.chatOf || svc.id, null);
+      fitToWidth(wv, svc, { enabled: fitEnabled, fromBase: true });
+      return;
+    }
     const z = nextZoom(wv.getZoomFactor(), key, svc.type);
     wv.setZoomFactor(z);
     svc.zoom = z;
@@ -93,8 +105,11 @@ document.getElementById('head').addEventListener('mousemove', (e) => {
   if (e.buttons && (Math.abs(e.screenX - downX) > 4 || Math.abs(e.screenY - downY) > 4)) dragMoved = true;
 });
 
-// start expanded (the window opens at panel size)
-document.body.classList.remove('collapsed');
+// Start expanded (the window opens at panel size), or as a head when the
+// bubble was dragged off the rail and dropped on the desktop.
+const startCollapsed = new URLSearchParams(location.search).get('collapsed') === '1';
+document.body.classList.toggle('collapsed', startCollapsed);
+if (startCollapsed) setCollapsed(true);
 
 // ---------------------------------------------------------------------------
 // Unread → head badge + pulse

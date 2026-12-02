@@ -4,7 +4,8 @@ const { app, BrowserWindow, Tray, Menu, nativeImage, nativeTheme, ipcMain, scree
 const path = require('path');
 const fs = require('fs');
 const { displayAccelerator, isValidAccelerator } = require('./renderer/hotkey.js');
-const { resolveTheme, normalizeAppearance } = require('./renderer/themes.js');
+const { normalizeAppearance } = require('./renderer/themes.js');
+const updater = require('./updater.js');
 
 const RAIL_W = 84;
 const V_MARGIN = 10;
@@ -36,6 +37,9 @@ const DEFAULTS = {
   ghostMode: false,           // fully hide until a notification arrives
   collapseOnBlur: true,       // collapse panel when focus leaves the app
   launchAtStartup: false,
+  autoFit: true,              // zoom wide sites out until they fit the panel/bubble
+  autoUpdateCheck: true,      // look for a newer GitHub release once a day
+  lastUpdateCheck: 0,         // ms timestamp of the last automatic check
   panelWidth: 440,
   panelHeight: 720,
   blockPasskeys: true,        // suppress WebAuthn / Windows Hello passkey pop-ups
@@ -128,51 +132,20 @@ function persistSettings() {
 }
 
 // ---------------------------------------------------------------------------
-// Procedural tray icon (no binary assets needed)
+// App + tray icons (generated from build/icon-src by `npm run icon`)
 // ---------------------------------------------------------------------------
-// The tray dot uses the current theme's accent colour.
-function accentRgb() {
-  const { vars } = resolveTheme(appearance(), nativeTheme.shouldUseDarkColors);
-  const m = /^#([0-9a-f]{6})$/i.exec(vars['--accent'] || '');
-  const n = m ? parseInt(m[1], 16) : 0x7c5cff;
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
+const ASSETS = path.join(__dirname, 'assets');
+const APP_ICON = path.join(ASSETS, 'icon-256.png');
 
+// The bubble-cluster icon; with unread messages it carries a red dot.
+// Electron picks tray@2x.png automatically on high-DPI screens.
+const trayImages = {};
 function trayIcon(hasUnread) {
-  const size = 32;
-  const buf = Buffer.alloc(size * size * 4); // BGRA
-  const base = hasUnread ? [255, 77, 94] : accentRgb();
-  const c = size / 2;
-  const r = c - 1.5;
-
-  const put = (x, y, rgb, a) => {
-    const i = (y * size + x) * 4;
-    const na = Math.max(buf[i + 3], a);
-    buf[i] = Math.round((rgb[2] * a) / 255);
-    buf[i + 1] = Math.round((rgb[1] * a) / 255);
-    buf[i + 2] = Math.round((rgb[0] * a) / 255);
-    buf[i + 3] = na;
-  };
-
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const d = Math.hypot(x - c + 0.5, y - c + 0.5);
-      if (d <= r) {
-        const a = d <= r - 1.2 ? 255 : Math.round(255 * (r - d) / 1.2);
-        put(x, y, base, a);
-      }
-    }
+  const key = hasUnread ? 'unread' : 'normal';
+  if (!trayImages[key]) {
+    trayImages[key] = nativeImage.createFromPath(path.join(ASSETS, hasUnread ? 'tray-unread.png' : 'tray.png'));
   }
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const d = Math.hypot(x - size * 0.38, y - size * 0.38);
-      if (d <= 3.4) {
-        const a = d <= 2.4 ? 230 : Math.round(230 * (3.4 - d));
-        if (a > buf[(y * size + x) * 4 + 3] - 20) put(x, y, [255, 255, 255], a);
-      }
-    }
-  }
-  return nativeImage.createFromBitmap(buf, { width: size, height: size });
+  return trayImages[key];
 }
 
 // ---------------------------------------------------------------------------
@@ -359,6 +332,7 @@ function snapAfterDrag() {
 // ---------------------------------------------------------------------------
 function createWindow() {
   win = new BrowserWindow({
+    icon: APP_ICON,
     width: RAIL_W,
     height: 320,
     frame: false,
@@ -447,6 +421,10 @@ function updateTray() {
       click: (item) => applySettings({ launchAtStartup: item.checked })
     },
     { type: 'separator' },
+    ...(updateInfo && updateInfo.available ? [
+      { type: 'separator' },
+      { label: `Update to version ${updateInfo.latest}…`, click: showUpdates }
+    ] : []),
     { label: 'Quit Social Bubble Central', click: () => { quitting = true; app.quit(); } }
   ]));
 }
@@ -479,13 +457,17 @@ function floatTarget(id) {
   return { ...svc, id, partition: svc.id, chatOf: svc.id, chatName: chat.name, url: chat.url };
 }
 
-function createBubbleWindow(svc) {
+// opts.at: screen point to open at (a bubble dragged off the rail opens there,
+// as a collapsed head centred on the drop point).
+function createBubbleWindow(svc, opts = {}) {
   const existing = detached.get(svc.id);
   if (existing && !existing.isDestroyed()) {
+    if (opts.at) existing.setPosition(Math.round(opts.at.x - BUBBLE_HEAD / 2), Math.round(opts.at.y - BUBBLE_HEAD / 2));
     existing.show();
     existing.focus();
     return existing;
   }
+  const dropped = opts.at && Number.isFinite(opts.at.x) && Number.isFinite(opts.at.y);
 
   // Reopen where the user last left it (if that spot is still on a screen).
   const saved = settings.bubblePos && settings.bubblePos[svc.id];
@@ -497,12 +479,21 @@ function createBubbleWindow(svc) {
     startX = saved.x;
     startY = saved.y;
   }
-  startX = clamp(startX, wa.x, wa.x + wa.width - BUBBLE_W);
-  startY = clamp(startY, wa.y, wa.y + wa.height - BUBBLE_H);
+  let w0 = BUBBLE_W;
+  let h0 = BUBBLE_H;
+  if (dropped) {
+    wa = screen.getDisplayNearestPoint({ x: Math.round(opts.at.x), y: Math.round(opts.at.y) }).workArea;
+    w0 = h0 = BUBBLE_HEAD;
+    startX = Math.round(opts.at.x - BUBBLE_HEAD / 2);
+    startY = Math.round(opts.at.y - BUBBLE_HEAD / 2);
+  }
+  startX = clamp(startX, wa.x, wa.x + wa.width - w0);
+  startY = clamp(startY, wa.y, wa.y + wa.height - h0);
 
   const w = new BrowserWindow({
-    width: BUBBLE_W,
-    height: BUBBLE_H,
+    icon: APP_ICON,
+    width: w0,
+    height: h0,
     x: startX,
     y: startY,
     minWidth: BUBBLE_HEAD,
@@ -526,7 +517,7 @@ function createBubbleWindow(svc) {
 
   w.setAlwaysOnTop(true, 'screen-saver');
   w.loadFile(path.join(__dirname, 'renderer', 'bubble.html'), {
-    query: { svc: JSON.stringify(svc) }
+    query: { svc: JSON.stringify(svc), collapsed: dropped ? '1' : '0', fit: settings.autoFit === false ? '0' : '1' }
   });
   w.once('ready-to-show', () => w.showInactive());
 
@@ -651,6 +642,46 @@ function applySettings(patch) {
 // IPC
 // ---------------------------------------------------------------------------
 ipcMain.handle('settings:get', () => publicSettings());
+
+// ---- Updates (see updater.js) ----
+let updateInfo = null;
+let updating = false;
+
+function showUpdates() {
+  if (!win) return;
+  if (!win.isVisible() || mode === 'peek') reveal('manual');
+  win.webContents.send('bubbly:show-updates', updateInfo);
+}
+
+async function checkForUpdates({ quiet = false } = {}) {
+  try {
+    updateInfo = await updater.check();
+    settings.lastUpdateCheck = Date.now();
+    persistSettings();
+    updateTray();
+    if (win && !win.isDestroyed()) win.webContents.send('bubbly:update-info', { info: updateInfo, quiet });
+    return { ok: true, info: updateInfo };
+  } catch (err) {
+    return { ok: false, error: err && err.message ? err.message : String(err) };
+  }
+}
+
+ipcMain.handle('update:check', () => checkForUpdates());
+ipcMain.handle('update:install', async () => {
+  if (updating) return { ok: false, error: 'An update is already downloading' };
+  if (!updateInfo) { const r = await checkForUpdates(); if (!r.ok) return r; }
+  updating = true;
+  try {
+    return await updater.install(updateInfo, {
+      onProgress: (p) => { if (win && !win.isDestroyed()) win.webContents.send('bubbly:update-progress', p); },
+      beforeQuit: () => { quitting = true; }
+    });
+  } catch (err) {
+    return { ok: false, error: err && err.message ? err.message : String(err) };
+  } finally {
+    updating = false;
+  }
+});
 ipcMain.handle('appearance:get', () => appearance());
 ipcMain.handle('settings:save', (e, patch) => applySettings(patch));
 
@@ -723,10 +754,11 @@ ipcMain.handle('service:navigate-detached', (e, { id, url }) => {
 });
 
 // Pop a service ("<svc id>") or a pinned chat ("<svc id>~<chat id>") out as a floating bubble.
-ipcMain.handle('service:detach', (e, id) => {
+ipcMain.handle('service:detach', (e, id, opts) => {
   const t = floatTarget(id);
   if (!t) return false;
-  createBubbleWindow(t);
+  const at = opts && opts.at;
+  createBubbleWindow(t, at && Number.isFinite(at.x) && Number.isFinite(at.y) ? { at } : {});
   return true;
 });
 
@@ -919,6 +951,13 @@ if (!gotLock) {
 
     // "Match system": the renderers re-theme themselves; the tray dot follows here.
     nativeTheme.on('updated', () => updateTray());
+
+    // Look for a newer release shortly after start, at most once a day.
+    setTimeout(() => {
+      if (settings.autoUpdateCheck !== false && Date.now() - (settings.lastUpdateCheck || 0) > 20 * 3600 * 1000) {
+        checkForUpdates({ quiet: true });
+      }
+    }, 8000);
 
     if (!hotkeyOk) {
       const hk = displayAccelerator(settings.hotkey);

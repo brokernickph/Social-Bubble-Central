@@ -483,7 +483,7 @@ body.peeking.has-unread #peek-glow {
   gap: 12px;
 }
 
-.hero-mark { font-size: 44px; margin-bottom: 4px; }
+.hero-mark { width: 96px; height: 96px; margin-bottom: 4px; }
 
 h1 { font-size: 22px; font-weight: 700; }
 h2 { font-size: 18px; font-weight: 700; margin-bottom: 16px; }
@@ -889,4 +889,46 @@ button.primary.big { padding: 13px 34px; font-size: 15px; border-radius: calc(14
   font-weight: 700;
   line-height: 16px;
   text-align: center;
+}
+
+/* ---- updates ---- */
+.upd-progress {
+  position: relative;
+  height: 26px;
+  margin: 2px 0 8px;
+  border-radius: calc(8px * var(--round));
+  background: var(--bg-soft);
+  border: 1px solid var(--stroke);
+  overflow: hidden;
+}
+.upd-progress[hidden] { display: none; }
+.upd-progress i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+  transition: width 0.15s ease;
+}
+.upd-progress span {
+  position: relative;
+  display: block;
+  padding: 0 10px;
+  line-height: 24px;
+  font-size: 11.5px;
+  color: var(--text);
+}
+#group-updates button.primary { padding: 8px 14px; font-size: 12.5px; flex-shrink: 0; }
+#group-updates .ghost-btn { flex-shrink: 0; }
+/* a dot on the rail's Settings button when an update is waiting */
+.rail-btn.has-update { position: relative; }
+.rail-btn.has-update::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--danger);
+  border: 2px solid var(--ring);
 }
