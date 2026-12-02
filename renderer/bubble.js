@@ -30,7 +30,7 @@ const svcName = svc.account ? `${svc.name} · ${svc.account}` : (svc.name || 'Ch
 const label = isChat ? `${svc.chatName} · ${svcName}` : svcName;
 document.title = `${label} — Social Bubble Central`;
 document.getElementById('bar-name').textContent = label;
-document.getElementById('head').title = `${label} — drag to move · click to open`;
+document.getElementById('head').title = `${label} — click to open or close · drag to move`;
 fillIcon(document.getElementById('head-icon'));
 fillIcon(document.getElementById('bar-icon'));
 
@@ -89,25 +89,55 @@ function setCollapsed(v) {
 }
 
 document.getElementById('btn-min').addEventListener('click', () => setCollapsed(true));
-document.getElementById('head').addEventListener('click', (e) => {
-  // ignore the tiny drags that end as clicks
-  if (dragMoved) { dragMoved = false; return; }
-  setCollapsed(false);
-});
 document.getElementById('btn-close').addEventListener('click', () => window.bubbleApi.close());
 document.getElementById('btn-reload').addEventListener('click', () => { try { wv.reload(); } catch { /* not ready */ } });
 
-// distinguish a real click from a drag-release on the head
-let dragMoved = false;
-let downX = 0, downY = 0;
-document.getElementById('head').addEventListener('mousedown', (e) => { downX = e.screenX; downY = e.screenY; dragMoved = false; });
-document.getElementById('head').addEventListener('mousemove', (e) => {
-  if (e.buttons && (Math.abs(e.screenX - downX) > 4 || Math.abs(e.screenY - downY) > 4)) dragMoved = true;
-});
+// The head moves its own window, so a click on it still reaches the page. (A
+// CSS drag region would swallow clicks on Windows, so the head couldn't open.)
+// Press and move = drag the bubble; press and release in place = open the chat.
+{
+  const head = document.getElementById('head');
+  let down = null;
+  head.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    down = { x: e.screenX, y: e.screenY, moved: false };
+    try { head.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }   // keep getting moves outside the small window
+    window.bubbleApi.drag('start', e.screenX, e.screenY);
+  });
+  head.addEventListener('pointermove', (e) => {
+    if (!down) return;
+    if (!down.moved && Math.hypot(e.screenX - down.x, e.screenY - down.y) < 5) return;
+    down.moved = true;
+    window.bubbleApi.drag('move', e.screenX, e.screenY);
+  });
+  const finish = (e) => {
+    if (!down) return;
+    const wasClick = !down.moved;
+    down = null;
+    window.bubbleApi.drag('end', e.screenX, e.screenY);
+    if (wasClick && e.type === 'pointerup') setCollapsed(!collapsed);   // click = open / close the chat
+  };
+  head.addEventListener('pointerup', finish);
+  head.addEventListener('pointercancel', finish);
+  head.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') setCollapsed(!collapsed); });
+}
 
 // Start expanded (the window opens at panel size), or as a head when the
 // bubble was dragged off the rail and dropped on the desktop.
-const startCollapsed = new URLSearchParams(location.search).get('collapsed') === '1';
+const startParams = new URLSearchParams(location.search);
+const startCollapsed = startParams.get('collapsed') === '1';
+// Where the icon sits in the window when the chat is open (set by main.js):
+// the chat opens toward the middle of the screen.
+const setSides = (right, bottom) => {
+  document.body.classList.toggle('head-right', !!right);
+  document.body.classList.toggle('head-bottom', !!bottom);
+};
+setSides(startParams.get('right') === '1', startParams.get('bottom') === '1');
+window.bubbleApi.onLayout(({ mode, right, bottom }) => {
+  setSides(right, bottom);
+  collapsed = mode === 'collapsed';
+  document.body.classList.toggle('collapsed', collapsed);
+});
 document.body.classList.toggle('collapsed', startCollapsed);
 if (startCollapsed) setCollapsed(true);
 

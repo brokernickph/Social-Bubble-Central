@@ -458,44 +458,39 @@ function floatTarget(id) {
 }
 
 // opts.at: screen point to open at (a bubble dragged off the rail opens there,
-// as a collapsed head centred on the drop point).
+// as its chat window, with the window's corner near the drop point).
 function createBubbleWindow(svc, opts = {}) {
   const existing = detached.get(svc.id);
   if (existing && !existing.isDestroyed()) {
-    if (opts.at) existing.setPosition(Math.round(opts.at.x - BUBBLE_HEAD / 2), Math.round(opts.at.y - BUBBLE_HEAD / 2));
+    if (opts.at) {
+      const st = bubbleState.get(existing.id) || { mode: 'expanded' };
+      applyBubbleLayout(existing, st.mode, { x: Math.round(opts.at.x - BUBBLE_HEAD / 2), y: Math.round(opts.at.y - BUBBLE_HEAD / 2) });
+    }
     existing.show();
     existing.focus();
     return existing;
   }
   const dropped = opts.at && Number.isFinite(opts.at.x) && Number.isFinite(opts.at.y);
 
-  // Reopen where the user last left it (if that spot is still on a screen).
+  // Where the bubble icon (head) goes: the drop point, where the user last left
+  // it, or near the top right. The chat window then opens next to it.
   const saved = settings.bubblePos && settings.bubblePos[svc.id];
-  let wa = screen.getPrimaryDisplay().workArea;
-  let startX = wa.x + wa.width - BUBBLE_W - 120;
-  let startY = wa.y + 100;
-  if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
-    wa = screen.getDisplayNearestPoint({ x: saved.x, y: saved.y }).workArea;
-    startX = saved.x;
-    startY = saved.y;
+  let head;
+  if (dropped) head = { x: Math.round(opts.at.x - BUBBLE_HEAD / 2), y: Math.round(opts.at.y - BUBBLE_HEAD / 2) };
+  else if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) head = { x: saved.x, y: saved.y };
+  else {
+    const pwa = screen.getPrimaryDisplay().workArea;
+    head = { x: pwa.x + pwa.width - BUBBLE_HEAD - 140, y: pwa.y + 120 };
   }
-  let w0 = BUBBLE_W;
-  let h0 = BUBBLE_H;
-  if (dropped) {
-    wa = screen.getDisplayNearestPoint({ x: Math.round(opts.at.x), y: Math.round(opts.at.y) }).workArea;
-    w0 = h0 = BUBBLE_HEAD;
-    startX = Math.round(opts.at.x - BUBBLE_HEAD / 2);
-    startY = Math.round(opts.at.y - BUBBLE_HEAD / 2);
-  }
-  startX = clamp(startX, wa.x, wa.x + wa.width - w0);
-  startY = clamp(startY, wa.y, wa.y + wa.height - h0);
+  const wa = workAreaAt(head);
+  const L = bubbleLayout('expanded', head, wa);
 
   const w = new BrowserWindow({
     icon: APP_ICON,
-    width: w0,
-    height: h0,
-    x: startX,
-    y: startY,
+    width: L.bounds.width,
+    height: L.bounds.height,
+    x: L.bounds.x,
+    y: L.bounds.y,
     minWidth: BUBBLE_HEAD,
     minHeight: BUBBLE_HEAD,
     frame: false,
@@ -517,23 +512,29 @@ function createBubbleWindow(svc, opts = {}) {
 
   w.setAlwaysOnTop(true, 'screen-saver');
   w.loadFile(path.join(__dirname, 'renderer', 'bubble.html'), {
-    query: { svc: JSON.stringify(svc), collapsed: dropped ? '1' : '0', fit: settings.autoFit === false ? '0' : '1' }
+    query: {
+      svc: JSON.stringify(svc), collapsed: '0', fit: settings.autoFit === false ? '0' : '1',
+      right: L.right ? '1' : '0', bottom: L.bottom ? '1' : '0'
+    }
   });
+  bubbleState.set(w.id, { mode: 'expanded', right: L.right, bottom: L.bottom, size: { w: BUBBLE_W, h: BUBBLE_H } });
   w.once('ready-to-show', () => w.showInactive());
+  // after the user drags the window by its header, open the chat on the side with room
+  w.on('moved', () => { const st = bubbleState.get(w.id); if (st) applyBubbleLayout(w, st.mode); });
 
   let posTimer = null;
   w.on('move', () => {
     clearTimeout(posTimer);
     posTimer = setTimeout(() => {
       if (w.isDestroyed()) return;
-      const b = w.getBounds();
-      settings.bubblePos = { ...settings.bubblePos, [svc.id]: { x: b.x, y: b.y } };
+      settings.bubblePos = { ...settings.bubblePos, [svc.id]: headPos(w) };   // where the icon is
       persistSettings();
     }, 400);
   });
 
   w.on('closed', () => {
     clearTimeout(posTimer);
+    bubbleState.delete(w.id);
     detached.delete(svc.id);
     detachedUnread.delete(svc.id);
     // Quitting closes every bubble — keep them listed so they come back next launch.
@@ -556,25 +557,62 @@ function createBubbleWindow(svc, opts = {}) {
   return w;
 }
 
-// A bubble window asks to resize itself (expand <-> collapse). We keep the head
-// anchored to the same on-screen corner so it doesn't jump when it grows.
-function resizeBubble(sender, mode) {
-  const w = BrowserWindow.fromWebContents(sender);
-  if (!w || w.isDestroyed()) return;
-  const b = w.getBounds();
-  let wa;
-  try { wa = screen.getDisplayMatching(b).workArea; } catch { wa = screen.getPrimaryDisplay().workArea; }
+// ---- Floating bubble layout ----
+// The window holds the bubble icon (head) and, when open, the chat card next to
+// it. The head stays at the same spot on screen when the chat opens or closes;
+// the card opens toward the middle of the screen (below a head in the top half,
+// above one in the bottom half; to the right of a head on the left, and so on).
+const BUBBLE_GAP = 6;
+const bubbleState = new Map();   // window id -> { mode, right, bottom, size: { w, h } }
 
-  const nw = mode === 'expanded' ? BUBBLE_W : BUBBLE_HEAD;
-  const nh = mode === 'expanded' ? BUBBLE_H : BUBBLE_HEAD;
-  // anchor: whichever horizontal half of the screen the head sits in
-  const onRight = b.x + b.width / 2 > wa.x + wa.width / 2;
-  let nx = onRight ? b.x + b.width - nw : b.x;
-  let ny = b.y;
-  nx = clamp(nx, wa.x, wa.x + wa.width - nw);
-  ny = clamp(ny, wa.y, wa.y + wa.height - nh);
-  w.setBounds({ x: nx, y: ny, width: nw, height: nh });
+function workAreaAt(p) {
+  try { return screen.getDisplayNearestPoint({ x: Math.round(p.x), y: Math.round(p.y) }).workArea; }
+  catch { return screen.getPrimaryDisplay().workArea; }
+}
+
+// Top-left of the head on screen, from the window's bounds and layout.
+function headPos(w) {
+  const b = w.getBounds();
+  const st = bubbleState.get(w.id);
+  if (!st || st.mode === 'collapsed') return { x: b.x, y: b.y };
+  return { x: st.right ? b.x + b.width - BUBBLE_HEAD : b.x, y: st.bottom ? b.y + b.height - BUBBLE_HEAD : b.y };
+}
+
+function bubbleLayout(mode, head, wa, size = { w: BUBBLE_W, h: BUBBLE_H }) {
+  const hx = clamp(Math.round(head.x), wa.x, wa.x + wa.width - BUBBLE_HEAD);
+  const hy = clamp(Math.round(head.y), wa.y, wa.y + wa.height - BUBBLE_HEAD);
+  if (mode === 'collapsed') return { bounds: { x: hx, y: hy, width: BUBBLE_HEAD, height: BUBBLE_HEAD }, right: false, bottom: false };
+  const right = hx + BUBBLE_HEAD / 2 > wa.x + wa.width / 2;
+  const bottom = hy + BUBBLE_HEAD / 2 > wa.y + wa.height / 2;
+  const width = Math.min(Math.max(size.w, BUBBLE_HEAD), wa.width);
+  const height = Math.min(BUBBLE_HEAD + BUBBLE_GAP + size.h, wa.height);
+  const x = clamp(right ? hx + BUBBLE_HEAD - width : hx, wa.x, wa.x + wa.width - width);
+  const y = clamp(bottom ? hy + BUBBLE_HEAD - height : hy, wa.y, wa.y + wa.height - height);
+  return { bounds: { x, y, width, height }, right, bottom };
+}
+
+// Open/close a bubble's chat (or re-place it), keeping its head where it is.
+function applyBubbleLayout(w, mode, head = headPos(w)) {
+  if (!w || w.isDestroyed()) return;
+  const st = bubbleState.get(w.id) || { mode: 'expanded', size: { w: BUBBLE_W, h: BUBBLE_H } };
+  if (st.mode === 'expanded') {                          // remember a size the user dragged
+    const b = w.getBounds();
+    st.size = { w: b.width, h: Math.max(240, b.height - BUBBLE_HEAD - BUBBLE_GAP) };
+  }
+  const L = bubbleLayout(mode, head, workAreaAt(head), st.size);
+  const b = w.getBounds();
+  const same = b.x === L.bounds.x && b.y === L.bounds.y && b.width === L.bounds.width && b.height === L.bounds.height;
+  bubbleState.set(w.id, { mode, right: L.right, bottom: L.bottom, size: st.size });
+  w.webContents.send('bubble:layout', { mode, right: L.right, bottom: L.bottom });
+  if (!same) {
+    w.setResizable(true);
+    w.setBounds(L.bounds);
+  }
   w.setResizable(mode === 'expanded');
+}
+
+function resizeBubble(sender, mode) {
+  applyBubbleLayout(BrowserWindow.fromWebContents(sender), mode === 'collapsed' ? 'collapsed' : 'expanded');
 }
 
 // ---------------------------------------------------------------------------
@@ -835,6 +873,26 @@ ipcMain.handle('service:set-zoom', (e, { id, zoom }) => {
   const services = settings.services.map((s) => (s.id === id ? { ...s, zoom } : s));
   applySettings({ services });
   return true;
+});
+
+// Dragging a collapsed head: the renderer reports pointer positions (screen
+// coordinates) and we move its window by the same amount.
+const headDrags = new Map();   // webContents id -> { x, y, bx, by }
+ipcMain.on('bubble:drag', (e, { phase, x, y }) => {
+  const w = BrowserWindow.fromWebContents(e.sender);
+  if (!w || w.isDestroyed() || !Number.isFinite(x) || !Number.isFinite(y)) return;
+  if (phase === 'start') {
+    const b = w.getBounds();
+    headDrags.set(e.sender.id, { x, y, bx: b.x, by: b.y });
+  } else if (phase === 'move') {
+    const d = headDrags.get(e.sender.id);
+    if (d) { d.moved = true; w.setPosition(Math.round(d.bx + x - d.x), Math.round(d.by + y - d.y)); }
+  } else {
+    const moved = (headDrags.get(e.sender.id) || {}).moved;
+    headDrags.delete(e.sender.id);
+    const st = bubbleState.get(w.id);
+    if (moved && st) applyBubbleLayout(w, st.mode);    // the chat opens on the side with room
+  }
 });
 
 ipcMain.on('bubble:focus', (e) => {

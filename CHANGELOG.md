@@ -3,6 +3,21 @@
 All notable changes to Social Bubble Central (originally "Bubbly"). Compared against the original release
 (`0d68022`, "Initial commit: Social Bubble Central, an edge-docked floating messenger hub").
 
+## [1.2.1] — 2026-12-02
+
+- **Click a floating bubble to open or close its chat.** The bubble icon now
+  stays visible and where you put it, and clicking it toggles its chat window,
+  which opens toward the middle of the screen (below a bubble near the top,
+  above one near the bottom, left or right likewise) so it never runs off
+  screen. Drag the icon anywhere; the chat then opens on the side with room.
+- **Fix: floating bubbles couldn't be opened on Windows.** The icon used a
+  window drag region, which on Windows takes the click, so clicking it did
+  nothing. It now moves itself, and clicks reach it.
+- **Dropping a bubble off the bar opens its chat** right there, instead of only
+  the icon.
+- Messages are no longer squeezed into the bar (one word per line) while the
+  panel is closed.
+
 ## [1.2.0] — 2026-12-02
 
 ![New icon](build/icon-256.png)

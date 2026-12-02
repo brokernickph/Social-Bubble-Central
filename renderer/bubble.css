@@ -45,12 +45,15 @@ html, body {
   background: var(--bg);
   border: 1px solid var(--stroke);
   box-shadow: 0 6px 22px var(--shadow);
-  -webkit-app-region: drag;
+  touch-action: none;                 /* dragged by bubble.js, not a CSS drag region */
   transition: transform 0.14s ease;
 }
 #head:hover { transform: scale(1.06); }
 #head:active { transform: scale(0.97); }
-body:not(.collapsed) #head { display: none; }
+/* the icon stays visible while the chat is open, at the window corner nearest
+   where it was; the chat card fills the rest (see bubbleLayout in main.js) */
+body.head-right:not(.collapsed) #head { left: auto; right: 6px; }
+body.head-bottom:not(.collapsed) #head { top: auto; bottom: 6px; }
 
 #head-icon {
   width: 100%;
@@ -98,7 +101,7 @@ body:not(.collapsed) #head { display: none; }
 /* ------------------------------------------------------ Expanded card ---- */
 #card {
   position: absolute;
-  inset: 6px;
+  inset: var(--head) 6px 6px 6px;      /* below the icon */
   display: flex;
   flex-direction: column;
   background: var(--bg);
@@ -107,6 +110,7 @@ body:not(.collapsed) #head { display: none; }
   overflow: hidden;
   box-shadow: 0 14px 50px var(--shadow);
 }
+body.head-bottom #card { inset: 6px 6px var(--head) 6px; }   /* above the icon */
 body.collapsed #card { display: none; }
 
 #bar {
