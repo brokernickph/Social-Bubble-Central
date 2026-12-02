@@ -94,7 +94,7 @@ test('serverServiceUrl builds the address for self-hosted services', () => {
 
 test('the catalog covers the major web chat services', () => {
   for (const t of ['whatsapp', 'messenger', 'instagram', 'telegram', 'discord', 'slack', 'teams', 'googlemessages',
-    'googlechat', 'bluesky', 'zoom', 'webex', 'element', 'mattermost']) {
+    'googlechat', 'bluesky', 'zoom', 'webex', 'element', 'mattermost', 'tiktok']) {
     assert.ok(catalogByType(t), t);
   }
 });

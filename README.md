@@ -13,9 +13,9 @@ An edge-docked, always-on-top messenger hub for Windows. All your chats — Inst
 
 - **Edge rail** — a slim, always-on-top dock of service bubbles that hugs its content (no dead zone along the edge). Click a bubble to expand the chat panel; press `Esc` or click elsewhere to collapse it back.
 - **Themes and appearance** — Settings → Appearance: seven themes (Midnight, Graphite, Ocean, Sunset, Forest, Daylight, Paper) or *Match system* to follow Windows light/dark; an accent colour; a corner-roundness slider (square to extra-round); bubble shape (circle, rounded, square); and background opacity. Floating bubbles and the tray icon follow along; *Reset* restores the defaults. The chat sites keep their own look.
-- **29 chat services built in** — grouped and searchable in *Add a service*:
+- **30 chat services built in** — grouped and searchable in *Add a service*:
   - *Messaging:* WhatsApp, Messenger, Telegram, Discord, Steam Chat, Google Messages, Google Voice, Zalo, WeChat
-  - *Social:* Instagram, X Messages, Reddit Chat, LinkedIn, Snapchat, Bluesky Chat, VK Messenger
+  - *Social:* Instagram, TikTok, X Messages, Reddit Chat, LinkedIn, Snapchat, Bluesky Chat, VK Messenger
   - *Work & teams:* Slack, Google Chat, Microsoft Teams (work/school and personal), Zoom Team Chat, Webex, Element (Matrix), Wire, DingTalk
   - *Your own server:* Mattermost, Rocket.Chat, Zulip, Mastodon — Social Bubble Central asks for your server's address
   - Anything else with a web version can be added as a *Custom service*. Signal, Viber, LINE, KakaoTalk, Threema and iMessage have no web version to log into, so they can't be added; Skype has been shut down.
@@ -107,7 +107,7 @@ SmartScreen warning you'd add a code-signing certificate via electron-builder's
 
 ## Included services
 
-29 services — see *29 chat services built in* under Features — plus any custom URL.
+30 services — see *30 chat services built in* under Features — plus any custom URL.
 
 ## Structure
 

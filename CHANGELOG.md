@@ -7,6 +7,7 @@ All notable changes to Social Bubble Central (originally "Bubbly"). Compared aga
 
 ![New icon](build/icon-256.png)
 
+- **TikTok added** (30 services in all): opens TikTok's messages page.
 - **Pages fit the panel.** Instagram, LinkedIn and other desktop sites showed a
   sideways scrollbar in the narrow panel. Pages are now zoomed out
   automatically until they fit (not below 60%), and re-checked when the panel
@@ -140,7 +141,7 @@ Store-ready screenshots and listing copy for this release are in
 
 | | |
 | --- | --- |
-| ![29 chat services](docs/screenshots/14-services.png) | ![Multiple accounts](docs/screenshots/15-multiple-accounts.png) |
+| ![30 chat services](docs/screenshots/14-services.png) | ![Multiple accounts](docs/screenshots/15-multiple-accounts.png) |
 | ![Themes](docs/screenshots/11-themes.png) | ![Appearance settings](docs/screenshots/12-appearance-settings.png) |
 | ![Corners and bubble shape](docs/screenshots/13-corners-and-shapes.png) | |
 | ![Logos and pinned chats](docs/screenshots/1-overview.png) | ![Open a pinned chat](docs/screenshots/6-pinned-chat-open.png) |

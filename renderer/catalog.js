@@ -146,6 +146,14 @@ const CATALOG = [
     color: '#1E8E3E'
   },
   {
+    type: 'tiktok', group: 'social',
+    name: 'TikTok',
+    url: 'https://www.tiktok.com/messages',
+    domain: 'tiktok.com',
+    color: '#FE2C55',
+    note: 'Direct messages'        // its mobile site sends you to the app, so it stays on desktop layout
+  },
+  {
     type: 'bluesky', group: 'social',
     name: 'Bluesky Chat',
     url: 'https://bsky.app/messages',
