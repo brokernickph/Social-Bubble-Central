@@ -8,6 +8,15 @@ All notable changes to Bubbly. Compared against the original release
 ![Rail before and after](docs/screenshots/0-rail-before-after.png)
 
 ### Added
+- **Themes.** Settings → Appearance offers seven themes — Midnight (the
+  original look), Graphite, Ocean, Sunset, Forest, Daylight and Paper — plus
+  *Match system*, which follows Windows light/dark. Floating bubbles and the
+  tray icon follow the theme. Every theme is checked for readable text.
+- **Customisable look.** Also under Appearance: an accent colour (eight choices
+  or the theme's own), a *Corner roundness* slider from square to extra-round
+  for panels, cards, buttons and the rail, a *Bubble shape* choice (circle,
+  rounded, square) for service, chat and floating bubbles, *Background opacity*
+  for how much of the desktop shows through, and *Reset appearance*.
 - **Vertical or horizontal layout.** Settings → Dock → *Layout*: a vertical rail
   on the left/right edge (as before) or a horizontal bar along the top/bottom.
   Dragging snaps to the nearest edge for the chosen layout; the panel opens
@@ -77,6 +86,8 @@ All notable changes to Bubbly. Compared against the original release
 
 | | |
 | --- | --- |
+| ![Themes](docs/screenshots/11-themes.png) | ![Appearance settings](docs/screenshots/12-appearance-settings.png) |
+| ![Corners and bubble shape](docs/screenshots/13-corners-and-shapes.png) | |
 | ![Logos and pinned chats](docs/screenshots/1-overview.png) | ![Open a pinned chat](docs/screenshots/6-pinned-chat-open.png) |
 | ![Pin a chat](docs/screenshots/7-pin-dialog.png) | ![Layout setting](docs/screenshots/10-layout-setting.png) |
 | ![Horizontal bar](docs/screenshots/8-horizontal-bar.png) | ![Horizontal, panel open](docs/screenshots/9-horizontal-open.png) |

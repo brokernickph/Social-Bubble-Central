@@ -1,13 +1,21 @@
 /* ===================================================== Floating bubble ==== */
 :root {
+  /* Midnight theme defaults — themes.js overrides these at runtime */
   --accent: #7c5cff;
   --accent-2: #4dc9ff;
   --danger: #ff4d5e;
   --bg: rgba(17, 18, 26, 0.96);
+  --ring: #14151f;
+  --bg-softer: rgba(255, 255, 255, 0.1);
   --stroke: rgba(255, 255, 255, 0.1);
+  --header-tint: rgba(255, 255, 255, 0.03);
+  --shadow: rgba(0, 0, 0, 0.5);
   --text: #eceaf6;
   --text-dim: #9a97ad;
   --head: 76px;
+  --round: 1;
+  --bubble-radius: 50%;
+  color-scheme: dark;
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -29,14 +37,14 @@ html, body {
   left: 6px;
   width: calc(var(--head) - 12px);
   height: calc(var(--head) - 12px);
-  border-radius: 50%;
+  border-radius: var(--bubble-radius);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   background: var(--bg);
   border: 1px solid var(--stroke);
-  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 6px 22px var(--shadow);
   -webkit-app-region: drag;
   transition: transform 0.14s ease;
 }
@@ -47,7 +55,7 @@ body:not(.collapsed) #head { display: none; }
 #head-icon {
   width: 100%;
   height: 100%;
-  border-radius: 50%;
+  border-radius: var(--bubble-radius);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -80,7 +88,7 @@ body:not(.collapsed) #head { display: none; }
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 2px solid #14151f;
+  border: 2px solid var(--ring);
   pointer-events: none;
 }
 .badge[hidden] { display: none; }
@@ -95,9 +103,9 @@ body:not(.collapsed) #head { display: none; }
   flex-direction: column;
   background: var(--bg);
   border: 1px solid var(--stroke);
-  border-radius: 18px;
+  border-radius: calc(18px * var(--round));
   overflow: hidden;
-  box-shadow: 0 14px 50px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 14px 50px var(--shadow);
 }
 body.collapsed #card { display: none; }
 
@@ -109,7 +117,7 @@ body.collapsed #card { display: none; }
   justify-content: space-between;
   padding: 0 8px 0 13px;
   border-bottom: 1px solid var(--stroke);
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--header-tint);
   -webkit-app-region: drag;
 }
 #bar button { -webkit-app-region: no-drag; }
@@ -120,7 +128,7 @@ body.collapsed #card { display: none; }
   position: relative;
   width: 24px;
   height: 24px;
-  border-radius: 50%;
+  border-radius: var(--bubble-radius);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -137,7 +145,7 @@ body.collapsed #card { display: none; }
 .ib {
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: calc(8px * var(--round));
   border: none;
   background: transparent;
   color: var(--text-dim);
@@ -147,7 +155,7 @@ body.collapsed #card { display: none; }
   justify-content: center;
   transition: background 0.15s ease, color 0.15s ease;
 }
-.ib:hover { background: rgba(255, 255, 255, 0.1); color: var(--text); }
+.ib:hover { background: var(--bg-softer); color: var(--text); }
 .ib.danger:hover { color: var(--danger); background: rgba(255, 77, 94, 0.12); }
 .ib svg { width: 16px; height: 16px; fill: currentColor; }
 

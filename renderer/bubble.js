@@ -1,6 +1,6 @@
 'use strict';
 
-/* global catalogByType, applyTweaks, nextZoom, titleUnread, fillServiceIcon, fillChatIcon */
+/* global catalogByType, applyTweaks, nextZoom, titleUnread, fillServiceIcon, fillChatIcon, applyTheme, onSystemThemeChange */
 
 const svc = JSON.parse(new URLSearchParams(location.search).get('svc') || '{}');
 
@@ -10,6 +10,13 @@ const ICONS = {
   close: 'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z'
 };
 const svg = (n) => `<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="${ICONS[n]}"/></svg>`;
+
+// Follow Bubbly's theme (and the OS, for "Match system").
+let appearance = {};
+const reTheme = () => applyTheme(document, appearance);
+window.bubbleApi.getAppearance().then((a) => { appearance = a || appearance; reTheme(); });
+window.bubbleApi.onAppearance((a) => { appearance = a; reTheme(); });
+onSystemThemeChange(reTheme);
 
 // A pinned chat's bubble carries chatOf (its service id) and chatName.
 const isChat = !!svc.chatOf;

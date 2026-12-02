@@ -1,9 +1,10 @@
 'use strict';
 
-const { app, BrowserWindow, Tray, Menu, nativeImage, ipcMain, screen, shell, globalShortcut, webContents } = require('electron');
+const { app, BrowserWindow, Tray, Menu, nativeImage, nativeTheme, ipcMain, screen, shell, globalShortcut, webContents } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { displayAccelerator, isValidAccelerator } = require('./renderer/hotkey.js');
+const { resolveTheme, normalizeAppearance } = require('./renderer/themes.js');
 
 const RAIL_W = 84;
 const V_MARGIN = 10;
@@ -32,6 +33,11 @@ const DEFAULTS = {
   panelHeight: 720,
   blockPasskeys: true,        // suppress WebAuthn / Windows Hello passkey pop-ups
   hotkey: 'Control+Shift+B',  // global show/hide shortcut (Electron accelerator)
+  theme: 'midnight',          // see renderer/themes.js; 'system' follows Windows light/dark
+  accent: null,               // accent override id (themes.js ACCENTS) or null for the theme's own
+  roundness: 100,             // corner roundness of panels/cards/buttons, 0–160 (%)
+  shape: 'circle',            // bubble outline: 'circle' | 'rounded' | 'square'
+  opacity: null,              // rail/panel background opacity 60–100 (%), null = theme default
   onboarded: false,
   services: [],               // { id, type, name, url, color, muted, zoom, chats: [{ id, name, url }], chatsHidden }
   floating: [],               // service ids popped out as floating bubbles (restored on launch)
@@ -117,10 +123,18 @@ function persistSettings() {
 // ---------------------------------------------------------------------------
 // Procedural tray icon (no binary assets needed)
 // ---------------------------------------------------------------------------
+// The tray dot uses the current theme's accent colour.
+function accentRgb() {
+  const { vars } = resolveTheme(appearance(), nativeTheme.shouldUseDarkColors);
+  const m = /^#([0-9a-f]{6})$/i.exec(vars['--accent'] || '');
+  const n = m ? parseInt(m[1], 16) : 0x7c5cff;
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
 function trayIcon(hasUnread) {
   const size = 32;
   const buf = Buffer.alloc(size * size * 4); // BGRA
-  const base = hasUnread ? [255, 77, 94] : [124, 92, 255];
+  const base = hasUnread ? [255, 77, 94] : accentRgb();
   const c = size / 2;
   const r = c - 1.5;
 
@@ -568,6 +582,15 @@ function resizeBubble(sender, mode) {
 // ---------------------------------------------------------------------------
 // Settings mutation + side effects
 // ---------------------------------------------------------------------------
+// Floating bubbles follow the theme too.
+const APPEARANCE_KEYS = ['theme', 'accent', 'roundness', 'shape', 'opacity'];
+const appearance = () => normalizeAppearance(Object.fromEntries(APPEARANCE_KEYS.map((k) => [k, settings[k]])));
+function broadcastAppearance() {
+  for (const w of detached.values()) {
+    if (!w.isDestroyed()) w.webContents.send('bubbly:appearance', appearance());
+  }
+}
+
 // What the renderers see: stored settings plus runtime status.
 const publicSettings = () => ({ ...settings, hotkeyOk });
 
@@ -610,6 +633,8 @@ function applySettings(patch) {
   updateTray();
   if (win) win.webContents.send('bubbly:settings-changed', publicSettings());
 
+  if (APPEARANCE_KEYS.some((k) => prev[k] !== settings[k])) broadcastAppearance();
+
   // Reload chats so the passkey patch applies (or stops applying) immediately.
   if (prev.blockPasskeys !== settings.blockPasskeys) reloadAllWebviews();
   return publicSettings();
@@ -619,6 +644,7 @@ function applySettings(patch) {
 // IPC
 // ---------------------------------------------------------------------------
 ipcMain.handle('settings:get', () => publicSettings());
+ipcMain.handle('appearance:get', () => appearance());
 ipcMain.handle('settings:save', (e, patch) => applySettings(patch));
 
 ipcMain.handle('panel:set-expanded', (e, value) => {
@@ -845,6 +871,9 @@ if (!gotLock) {
     hotkeyOk = bindHotkey(settings.hotkey);
     createWindow();
     createTray();
+
+    // "Match system": the renderers re-theme themselves; the tray dot follows here.
+    nativeTheme.on('updated', () => updateTray());
 
     if (!hotkeyOk) {
       const hk = displayAccelerator(settings.hotkey);

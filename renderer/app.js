@@ -1,7 +1,9 @@
 'use strict';
 
 /* global CATALOG, catalogByType, applyTweaks, nextZoom, titleUnread, acceleratorFromEvent, displayAccelerator,
-          fillServiceIcon, fillChatIcon, newIcon, chatNameFromTitle, isPinnableChatUrl */
+          fillServiceIcon, fillChatIcon, newIcon, chatNameFromTitle, isPinnableChatUrl,
+          THEMES, ACCENTS, SYSTEM_THEME, BUBBLE_SHAPES, APPEARANCE_DEFAULTS, resolveTheme, applyTheme,
+          onSystemThemeChange, normalizeAppearance */
 
 // ---------------------------------------------------------------------------
 // State
@@ -770,6 +772,27 @@ function buildAddView() {
 // Settings view
 // ---------------------------------------------------------------------------
 function syncSettingsView() {
+  const themeId = settings.theme || 'midnight';
+  for (const card of document.querySelectorAll('#theme-grid .theme-card')) {
+    card.classList.toggle('on', card.dataset.theme === themeId);
+    card.setAttribute('aria-checked', String(card.dataset.theme === themeId));
+  }
+  for (const sw of document.querySelectorAll('#accent-row .accent-swatch')) {
+    const on = (sw.dataset.accent || null) === (settings.accent || null);
+    sw.classList.toggle('on', on);
+    sw.setAttribute('aria-checked', String(on));
+  }
+  const look = normalizeAppearance(settings);
+  document.getElementById('rng-round').value = look.roundness;
+  document.getElementById('val-round').textContent = look.roundness + '%';
+  const themeVars = resolveTheme({ ...look, opacity: null }).vars;
+  const defaultOpacity = Math.round(parseFloat((/,\s*([\d.]+)\)\s*$/.exec(themeVars['--bg']) || [0, 0.92])[1]) * 100);
+  const op = look.opacity == null ? defaultOpacity : look.opacity;
+  document.getElementById('rng-opacity').value = op;
+  document.getElementById('val-opacity').textContent = op + '%';
+  for (const btn of document.querySelectorAll('#seg-shape button')) {
+    btn.classList.toggle('on', btn.dataset.shape === look.shape);
+  }
   const horizontal = settings.orientation === 'horizontal';
   for (const btn of document.querySelectorAll('#seg-orient button')) {
     btn.classList.toggle('on', btn.dataset.orient === settings.orientation);
@@ -861,7 +884,108 @@ function renderSettingsServices() {
   }
 }
 
+// A small live preview of a theme: its surface, a rail pill and a panel.
+function themePreview(vars) {
+  const box = document.createElement('div');
+  box.className = 'theme-preview';
+  box.style.background = vars['--solid'];
+  box.innerHTML = `
+    <span class="tp-panel" style="background:${vars['--surface']};border-color:${vars['--stroke']}">
+      <i style="background:${vars['--text']}"></i><i style="background:${vars['--text-dim']}"></i>
+      <b style="background:${vars['--accent']}"></b>
+    </span>
+    <span class="tp-rail" style="background:${vars['--bg']};border-color:${vars['--stroke']}">
+      <em style="background:${vars['--accent']}"></em><em style="background:${vars['--accent-2']}"></em><em style="background:${vars['--text-dim']}"></em>
+    </span>`;
+  return box;
+}
+
+function buildAppearance() {
+  const grid = document.getElementById('theme-grid');
+  grid.setAttribute('role', 'radiogroup');
+  const choices = [SYSTEM_THEME, ...THEMES];
+  for (const t of choices) {
+    const card = document.createElement('button');
+    card.className = 'theme-card';
+    card.dataset.theme = t.id;
+    card.setAttribute('role', 'radio');
+    if (t.id === 'system') {
+      // half Midnight, half Daylight
+      const split = document.createElement('div');
+      split.className = 'theme-split';
+      split.appendChild(themePreview(resolveTheme('midnight').vars));
+      split.appendChild(themePreview(resolveTheme('daylight').vars));
+      card.appendChild(split);
+    } else {
+      card.appendChild(themePreview(t.vars));
+    }
+    const label = document.createElement('span');
+    label.textContent = t.name;
+    card.appendChild(label);
+    card.addEventListener('click', async () => {
+      await window.bubbly.saveSettings({ theme: t.id });
+      syncSettingsView();
+    });
+    grid.appendChild(card);
+  }
+
+  const row = document.getElementById('accent-row');
+  row.setAttribute('role', 'radiogroup');
+  const auto = document.createElement('button');
+  auto.className = 'accent-swatch auto';
+  auto.dataset.accent = '';
+  auto.title = 'Theme default';
+  auto.setAttribute('role', 'radio');
+  auto.textContent = 'Auto';
+  row.appendChild(auto);
+  for (const a of ACCENTS) {
+    const sw = document.createElement('button');
+    sw.className = 'accent-swatch';
+    sw.dataset.accent = a.id;
+    sw.title = a.id[0].toUpperCase() + a.id.slice(1);
+    sw.setAttribute('role', 'radio');
+    sw.setAttribute('aria-label', sw.title);
+    sw.style.background = a.hex;
+    row.appendChild(sw);
+  }
+  for (const sw of row.children) {
+    sw.addEventListener('click', async () => {
+      await window.bubbly.saveSettings({ accent: sw.dataset.accent || null });
+      syncSettingsView();
+    });
+  }
+
+  // Sliders preview live while dragging, then save when released.
+  const slider = (id, key, unit) => {
+    const el = document.getElementById(id);
+    el.addEventListener('input', () => {
+      document.getElementById(id.replace('rng-', 'val-')).textContent = el.value + unit;
+      applyTheme(document, { ...settings, [key]: +el.value });
+    });
+    el.addEventListener('change', () => window.bubbly.saveSettings({ [key]: +el.value }));
+  };
+  slider('rng-round', 'roundness', '%');
+  slider('rng-opacity', 'opacity', '%');
+
+  for (const btn of document.querySelectorAll('#seg-shape button')) {
+    btn.addEventListener('click', async () => {
+      await window.bubbly.saveSettings({ shape: btn.dataset.shape });
+      syncSettingsView();
+    });
+  }
+
+  document.getElementById('btn-reset-look').addEventListener('click', async () => {
+    await window.bubbly.saveSettings({ ...APPEARANCE_DEFAULTS });
+    syncSettingsView();
+    toast('Appearance reset');
+  });
+
+  // "Match system" follows Windows light/dark as it changes.
+  onSystemThemeChange(() => { if (settings) applyChrome(); });
+}
+
 function buildSettingsView() {
+  buildAppearance();
   for (const btn of document.querySelectorAll('#seg-orient button')) {
     btn.addEventListener('click', async () => {
       const orientation = btn.dataset.orient;
@@ -942,6 +1066,7 @@ function buildSettingsView() {
 // Chrome (rail buttons, header buttons, keyboard)
 // ---------------------------------------------------------------------------
 function applyChrome() {
+  applyTheme(document, settings);
   const horizontal = settings.orientation === 'horizontal';
   const wasHorizontal = appEl.classList.contains('horizontal');
   appEl.classList.toggle('horizontal', horizontal);

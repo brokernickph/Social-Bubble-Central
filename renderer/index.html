@@ -81,6 +81,52 @@
             <h2>Settings</h2>
 
             <div class="group">
+              <h3>Appearance</h3>
+              <div class="row stack">
+                <label>Theme
+                  <small>Colours for Bubbly itself — the chat sites keep their own look</small>
+                </label>
+                <div class="theme-grid" id="theme-grid"></div>
+              </div>
+              <div class="row stack">
+                <label>Accent colour
+                  <small>Buttons, rings and highlights</small>
+                </label>
+                <div class="accent-row" id="accent-row"></div>
+              </div>
+              <div class="row">
+                <label>Corner roundness
+                  <small>Panels, cards, buttons and the rail — from square to extra-round</small>
+                </label>
+                <input type="range" id="rng-round" min="0" max="160" step="10" />
+                <span class="val" id="val-round"></span>
+              </div>
+              <div class="row">
+                <label>Bubble shape
+                  <small>Service, chat and floating bubbles</small>
+                </label>
+                <div class="segmented" id="seg-shape">
+                  <button data-shape="circle">Circle</button>
+                  <button data-shape="rounded">Rounded</button>
+                  <button data-shape="square">Square</button>
+                </div>
+              </div>
+              <div class="row">
+                <label>Background opacity
+                  <small>Lower lets your desktop show through the rail and panel</small>
+                </label>
+                <input type="range" id="rng-opacity" min="60" max="100" step="2" />
+                <span class="val" id="val-opacity"></span>
+              </div>
+              <div class="row">
+                <label>Reset appearance
+                  <small>Back to Midnight, theme accent, normal corners, circles</small>
+                </label>
+                <button class="ghost-btn" id="btn-reset-look">Reset</button>
+              </div>
+            </div>
+
+            <div class="group">
               <h3>Dock</h3>
               <div class="row">
                 <label>Layout
@@ -196,6 +242,7 @@
   <div id="toast" hidden></div>
 
   <script src="catalog.js"></script>
+  <script src="themes.js"></script>
   <script src="hotkey.js"></script>
   <script src="logos.js"></script>
   <script src="svc-icon.js"></script>

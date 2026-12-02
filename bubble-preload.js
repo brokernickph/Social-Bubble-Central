@@ -11,5 +11,7 @@ contextBridge.exposeInMainWorld('bubbleApi', {
   reportUnread: (payload) => ipcRenderer.send('bubble:unread', payload),  // { id, count, increased }
   setZoom: (id, zoom) => ipcRenderer.invoke('service:set-zoom', { id, zoom }),
   onZoomKey: (cb) => ipcRenderer.on('bubbly:zoom-key', (e, key) => cb(key)),
-  onNavigate: (cb) => ipcRenderer.on('bubble:navigate', (e, url) => cb(url))
+  onNavigate: (cb) => ipcRenderer.on('bubble:navigate', (e, url) => cb(url)),
+  getAppearance: () => ipcRenderer.invoke('appearance:get'),               // { theme, accent }
+  onAppearance: (cb) => ipcRenderer.on('bubbly:appearance', (e, a) => cb(a))
 });
