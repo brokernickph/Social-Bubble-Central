@@ -210,8 +210,8 @@ function updateHeader() {
     panelName.textContent = chat ? `${chat.name} · ${svcLabel(svc)}` : svcLabel(svc);
     panelIcon.appendChild(newIcon('hdr-icon', (el) => (chat ? fillChatIcon(el, chat, svc) : fillServiceIcon(el, svc))));
   } else {
-    const titles = { settings: 'Settings', add: 'Add a service', onboarding: 'Welcome', empty: 'Bubbly' };
-    panelName.textContent = titles[currentView] || 'Bubbly';
+    const titles = { settings: 'Settings', add: 'Add a service', onboarding: 'Welcome', empty: 'Social Bubble Central' };
+    panelName.textContent = titles[currentView] || 'Social Bubble Central';
   }
   document.getElementById('btn-reload').style.display = svc ? '' : 'none';
   document.getElementById('btn-detach').style.display = svc ? '' : 'none';
@@ -248,7 +248,7 @@ function ensureWebview(svc) {
     recomputeUnread(svc.id);
   });
 
-  // Clicking one of this chat's desktop notifications → show Bubbly on that chat.
+  // Clicking one of this chat's desktop notifications → show Social Bubble Central on that chat.
   wv.addEventListener('ipc-message', (e) => {
     if (e.channel !== 'notification-click') return;
     window.bubbly.showWindow();
@@ -956,6 +956,7 @@ function buildAddView() {
 // Settings view
 // ---------------------------------------------------------------------------
 function syncSettingsView() {
+  document.getElementById('app-version').textContent = settings.appVersion ? 'v' + settings.appVersion : '';
   const themeId = settings.theme || 'midnight';
   for (const card of document.querySelectorAll('#theme-grid .theme-card')) {
     card.classList.toggle('on', card.dataset.theme === themeId);
@@ -1316,7 +1317,7 @@ function wireChrome() {
   document.getElementById('rail-ghost').addEventListener('click', async () => {
     await window.bubbly.saveSettings({ ghostMode: !settings.ghostMode });
     toast(settings.ghostMode
-      ? `Ghost mode on — Bubbly hides until a message arrives (${displayAccelerator(settings.hotkey)} to show)`
+      ? `Ghost mode on — Social Bubble Central hides until a message arrives (${displayAccelerator(settings.hotkey)} to show)`
       : 'Ghost mode off');
   });
   document.getElementById('empty-add').addEventListener('click', () => openPanelView('add'));
@@ -1421,7 +1422,7 @@ window.bubbly.onReattached((id) => {
   const svc = getSvc(id);
   if (svc) {
     ensureWebview(svc);              // keep tracking its unreads from the panel again
-    toast(`${svcLabel(svc)} is back in Bubbly`);
+    toast(`${svcLabel(svc)} is back in Social Bubble Central`);
   }
 });
 

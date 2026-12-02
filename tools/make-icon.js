@@ -1,7 +1,7 @@
 'use strict';
 
 // Generates build/icon.ico (multi-size) + a build/icon-256.png preview for the
-// Bubbly app — a violet→cyan gradient bubble with a white chat glyph. No image
+// Social Bubble Central app — a violet→cyan gradient bubble with a white chat glyph. No image
 // dependencies: draws to an RGBA buffer, encodes PNG (zlib) and wraps in ICO.
 
 const fs = require('fs');
@@ -68,7 +68,7 @@ function encodeICO(images) {
   return Buffer.concat([header, ...entries, ...datas]);
 }
 
-// ---- Draw the Bubbly icon at a given size ----
+// ---- Draw the Social Bubble Central icon at a given size ----
 const lerp = (a, b, t) => a + (b - a) * t;
 
 function draw(size) {

@@ -1,7 +1,7 @@
-# Bubbly — store listing
+# Social Bubble Central — store listing
 
 Ready-to-paste copy for a store listing, plus the screenshots in this folder.
-Bubbly is a Windows desktop app, so the store it can ship to today is the
+Social Bubble Central is a Windows desktop app, so the store it can ship to today is the
 **Microsoft Store**. The App Store and Google Play versions of the fields are
 included because their limits are tighter, and the same copy works on a
 website or Product Hunt.
@@ -15,10 +15,10 @@ website or Product Hunt.
 
 | Field | Text | Limit |
 | --- | --- | --- |
-| App name | **Bubbly — Chat Bubble Hub** | 30 |
+| App name | **Social Bubble Central** | 30 |
 | Subtitle / tagline | **All your chats in one bubble** | 30 |
 | Short description (Google Play style) | **WhatsApp, Messenger, Discord & more in one quiet bubble on your screen edge.** | 80 |
-| Promotional text (App Store style) | **New: themes, rounded or square corners, pinned-chat bubbles and a horizontal dock. Make Bubbly look exactly the way you want.** | 170 |
+| Promotional text (App Store style) | **New: themes, rounded or square corners, pinned-chat bubbles and a horizontal dock. Make it look exactly the way you want.** | 170 |
 
 **Category:** Productivity (secondary: Social Networking)
 **Platform:** Windows 10 / 11, x64
@@ -29,7 +29,7 @@ website or Product Hunt.
 
 **All your chats. One quiet bubble.**
 
-Bubbly puts 29 chat services (WhatsApp, Messenger, Instagram, Discord, Telegram, Slack, Microsoft Teams, Google Messages, X, LinkedIn and more) into a slim rail of bubbles on the edge of your screen. Running your own Mattermost, Rocket.Chat, Zulip or Mastodon server? Add that too. Click a bubble to open that chat, click again to tuck it away. No more hunting through browser tabs.
+Social Bubble Central puts 29 chat services (WhatsApp, Messenger, Instagram, Discord, Telegram, Slack, Microsoft Teams, Google Messages, X, LinkedIn and more) into a slim rail of bubbles on the edge of your screen. Running your own Mattermost, Rocket.Chat, Zulip or Mastodon server? Add that too. Click a bubble to open that chat, click again to tuck it away. No more hunting through browser tabs.
 
 **Pin the people you talk to most**
 Open a conversation and pin it. It gets its own bubble right under its app, so the chats you care about are always one click away.
@@ -38,10 +38,10 @@ Open a conversation and pin it. It gets its own bubble right under its app, so t
 Drag a chat off the rail into a floating chat head. It stays on top while you work, shows when there's something new, and comes back where you left it next time.
 
 **Make it yours**
-Pick from seven themes (Midnight, Graphite, Ocean, Sunset, Forest, Daylight and Paper) or let Bubbly follow Windows light and dark mode. Choose an accent colour, set the corners anywhere from square to extra-round, pick circle, rounded or square bubbles, and decide how much of your desktop shows through.
+Pick from seven themes (Midnight, Graphite, Ocean, Sunset, Forest, Daylight and Paper) or let Social Bubble Central follow Windows light and dark mode. Choose an accent colour, set the corners anywhere from square to extra-round, pick circle, rounded or square bubbles, and decide how much of your desktop shows through.
 
 **Dock it your way**
-Keep Bubbly as a side rail on the left or right, or turn it into a bar along the top or bottom of your screen. Drag it and it snaps to the nearest edge.
+Keep Social Bubble Central as a side rail on the left or right, or turn it into a bar along the top or bottom of your screen. Drag it and it snaps to the nearest edge.
 
 **Stays out of your way**
 • Slides into the screen edge when you're not using it; hover to bring it back
@@ -52,9 +52,9 @@ Keep Bubbly as a side rail on the left or right, or turn it into a bar along the
 • Show or hide from anywhere with a keyboard shortcut you choose
 
 **Private by design**
-Every service runs as its real web app in its own separate, sandboxed session. Log in once and stay logged in; add the same service twice for two accounts. Bubbly doesn't read your messages or send them anywhere.
+Every service runs as its real web app in its own separate, sandboxed session. Log in once and stay logged in; add the same service twice for two accounts. Social Bubble Central doesn't read your messages or send them anywhere.
 
-*Bubbly is an independent app and is not affiliated with, endorsed by or sponsored by Meta, WhatsApp, Instagram, Discord, Telegram, Slack, Microsoft, Google, X, LinkedIn or any other service it can show. Service names and logos belong to their owners and are used only to identify each service.*
+*Social Bubble Central is an independent app and is not affiliated with, endorsed by or sponsored by Meta, WhatsApp, Instagram, Discord, Telegram, Slack, Microsoft, Google, X, LinkedIn or any other service it can show. Service names and logos belong to their owners and are used only to identify each service.*
 
 ---
 
@@ -132,10 +132,12 @@ real WhatsApp/Messenger screens. The names (Alex Rivera, Mom, Priya) are made up
   and logos. Stores often reject listings that look affiliated with another
   brand, so keep the disclaimer in the description and be ready to explain
   that the logos only identify each service.
-- **Version number.** `package.json` still says `1.0.0`; bump it (e.g. to
-  `1.1.0`) before building the release this listing describes.
+- **Version number.** This listing describes version 1.1.0.
 - **Privacy policy.** The Microsoft Store asks for a privacy policy URL for apps
-  that access the internet. Bubbly stores its settings locally and doesn't
+  that access the internet. Social Bubble Central stores its settings locally and doesn't
   collect data, but the policy still needs to say so.
 - **Packaging.** The Microsoft Store wants an MSIX/AppX package or a signed
   installer; the current build makes an NSIS installer and a portable exe.
+
+**Publisher / developer:** brokernickph
+**Download:** https://github.com/brokernickph/Social-Bubble-Central/releases/latest

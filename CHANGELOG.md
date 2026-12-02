@@ -1,9 +1,13 @@
 # Changelog
 
-All notable changes to Bubbly. Compared against the original release
-(`0d68022`, "Initial commit: Bubbly, an edge-docked floating messenger hub").
+All notable changes to Social Bubble Central (originally "Bubbly"). Compared against the original release
+(`0d68022`, "Initial commit: Social Bubble Central, an edge-docked floating messenger hub").
 
-## [Unreleased]
+## [1.1.0] — 2026-12-02
+
+**Renamed to Social Bubble Central**, by brokernickph. Upgrading from a "Bubbly"
+build keeps your logins and settings. The installer is now built automatically
+on Windows for each release.
 
 Store-ready screenshots and listing copy for this release are in
 [docs/store](docs/store/STORE_LISTING.md).
@@ -25,7 +29,7 @@ Store-ready screenshots and listing copy for this release are in
   Mattermost, Rocket.Chat, Zulip and Mastodon, which ask for your own server's
   address. *Add a service* is now grouped (Messaging, Social, Work & teams,
   Your own server) with a search box. Webex and VK sign-in pop-ups now stay in
-  Bubbly so logins complete.
+  Social Bubble Central so logins complete.
 - **Themes.** Settings → Appearance offers seven themes — Midnight (the
   original look), Graphite, Ocean, Sunset, Forest, Daylight and Paper — plus
   *Match system*, which follows Windows light/dark. Floating bubbles and the
@@ -53,15 +57,15 @@ Store-ready screenshots and listing copy for this release are in
   Unread counts stay per service: a floating chat head shows a dot rather than
   a number, since the count belongs to the whole service.
 - **Floating bubbles come back after a restart.** Chats you popped out as floating
-  bubbles reopen when Bubbly launches, at the spot where you left them.
-- **Clicking a chat's notification opens that chat.** Bubbly slides out and shows
+  bubbles reopen when Social Bubble Central launches, at the spot where you left them.
+- **Clicking a chat's notification opens that chat.** Social Bubble Central slides out and shows
   the chat in the panel, or expands its floating bubble. (Notifications a site
   sends from a background service worker aren't covered.)
 - **Configurable show/hide shortcut.** Settings → System → *Show / hide shortcut*:
   click, then press a new combination (`Esc` cancels). The tray menu, tooltip and
   in-app hints all follow the new shortcut. Combinations that would interfere with
   typing (e.g. `Shift+B` alone) aren't accepted.
-- **Shortcut conflict warning.** If another app already owns the shortcut, Bubbly
+- **Shortcut conflict warning.** If another app already owns the shortcut, Social Bubble Central
   says so (message on launch, warning in Settings, tray pop-up on Windows) instead
   of failing silently. Choosing a shortcut that's taken keeps your previous one.
 - **Zoom is remembered per service**, and `Ctrl+0` resets to that service's
@@ -75,9 +79,9 @@ Store-ready screenshots and listing copy for this release are in
 - **Horizontal bar squeezed when switching layout with the panel open.** The
   bar stayed as narrow as the panel and cut off bubbles; the window now widens
   to fit the bar.
-- **Dragging could be undone on Linux.** Late window-move events from Bubbly's
+- **Dragging could be undone on Linux.** Late window-move events from Social Bubble Central's
   own slide animation were mistaken for a drag, which could snap the rail back
-  or make it creep. Bubbly now recognises its own moves, and a real drag stops
+  or make it creep. Social Bubble Central now recognises its own moves, and a real drag stops
   any slide in progress.
 - **Rail clipped with 3+ services.** The collapsed rail stayed at its initial
   320px height, so with more than two services the rest were cut off. It now
@@ -100,7 +104,7 @@ Store-ready screenshots and listing copy for this release are in
 
 ### Security
 - Every chat view is forced into a sandboxed, context-isolated mode, can only
-  load `http(s)` pages, and gets only Bubbly's own minimal preload
+  load `http(s)` pages, and gets only Social Bubble Central's own minimal preload
   (`webview-preload.js`, which relays notification clicks and nothing else).
 - The permission handler is installed once per login session instead of once
   per page.

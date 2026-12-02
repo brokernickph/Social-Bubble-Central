@@ -11,7 +11,7 @@ const ICONS = {
 };
 const svg = (n) => `<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="${ICONS[n]}"/></svg>`;
 
-// Follow Bubbly's theme (and the OS, for "Match system").
+// Follow Social Bubble Central's theme (and the OS, for "Match system").
 let appearance = {};
 const reTheme = () => applyTheme(document, appearance);
 window.bubbleApi.getAppearance().then((a) => { appearance = a || appearance; reTheme(); });
@@ -27,7 +27,7 @@ const fillIcon = (el) => (isChat ? fillChatIcon(el, { name: svc.chatName }, svc)
 // ---------------------------------------------------------------------------
 const svcName = svc.account ? `${svc.name} · ${svc.account}` : (svc.name || 'Chat');
 const label = isChat ? `${svc.chatName} · ${svcName}` : svcName;
-document.title = `${label} — Bubbly`;
+document.title = `${label} — Social Bubble Central`;
 document.getElementById('bar-name').textContent = label;
 document.getElementById('head').title = `${label} — drag to move · click to open`;
 fillIcon(document.getElementById('head-icon'));

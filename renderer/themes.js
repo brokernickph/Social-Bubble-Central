@@ -1,6 +1,6 @@
 'use strict';
 
-// Appearance themes for Bubbly's own UI (rail, panel, settings, floating bubbles).
+// Appearance themes for Social Bubble Central's own UI (rail, panel, settings, floating bubbles).
 // The chat sites inside keep their own look.
 //
 // Each theme sets the CSS variables the stylesheets use. "system" follows the

@@ -6,7 +6,7 @@
 // probe: optional JS evaluated inside the service page that resolves to an
 // unread count (or -1 for "unknown"). Title parsing "(n)" is the generic path.
 // css/zoom: optional per-service tweaks injected into the page so desktop web
-// apps stay usable inside Bubbly's narrow panel (see catalogTweaks()).
+// apps stay usable inside Social Bubble Central's narrow panel (see catalogTweaks()).
 
 // Discord crams a 72px server rail + 240px channel list + members list into the
 // layout, leaving almost nothing for chat in a narrow panel. Hide the chrome we
@@ -224,7 +224,7 @@ const CATALOG = [
     domain: 'dingtalk.com',
     color: '#3296FA'
   },
-  // ---- runs on your own / your company's server: Bubbly asks for the address ----
+  // ---- runs on your own / your company's server: Social Bubble Central asks for the address ----
   {
     type: 'mattermost', group: 'server',
     name: 'Mattermost',

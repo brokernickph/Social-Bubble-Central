@@ -15,7 +15,14 @@ app.userAgentFallback = app.userAgentFallback
   .replace(/\sElectron\/[\d.]+/i, '')
   .replace(/\s[Bb]ubbly\/[\d.]+/, '');
 
-app.setAppUserModelId('com.speeed.bubbly');
+app.setAppUserModelId('com.brokernickph.socialbubblecentral');
+
+// Keep using the data folder from when the app was called "Bubbly", so people
+// upgrading keep their logins and settings. New installs get the new folder.
+for (const old of ['Bubbly', 'bubbly']) {
+  const legacy = path.join(app.getPath('appData'), old);
+  if (fs.existsSync(path.join(legacy, 'settings.json'))) { app.setPath('userData', legacy); break; }
+}
 
 // ---------------------------------------------------------------------------
 // Settings store (plain JSON in userData)
@@ -55,7 +62,7 @@ let settings = loadSettings();
 const PASSKEY_PATCH = `(() => { try {
   if (window.__bubblyNoPasskey) return; window.__bubblyNoPasskey = true;
   const C = navigator.credentials;
-  const decline = () => Promise.reject(new DOMException('Passkeys are disabled in Bubbly.', 'NotAllowedError'));
+  const decline = () => Promise.reject(new DOMException('Passkeys are disabled in Social Bubble Central.', 'NotAllowedError'));
   if (C && C.get) { const g = C.get.bind(C); C.get = (o) => (o && o.publicKey) ? decline() : g(o); }
   if (C && C.create) { const c = C.create.bind(C); C.create = (o) => (o && o.publicKey) ? decline() : c(o); }
   if (window.PublicKeyCredential) {
@@ -67,7 +74,7 @@ const PASSKEY_PATCH = `(() => { try {
 
 // Injected into each chat page (main world): when the user clicks one of the
 // page's desktop notifications, post a message our webview preload relays to the
-// host window, which then shows Bubbly on that chat. The site's own click
+// host window, which then shows Social Bubble Central on that chat. The site's own click
 // handler still runs. (Notifications shown from a service worker aren't covered.)
 const NOTIFY_PATCH = `(() => { try {
   const N = window.Notification;
@@ -422,8 +429,8 @@ function updateTray() {
   tray.setImage(trayIcon(lastUnread > 0));
   const hk = hotkeyOk ? displayAccelerator(settings.hotkey) : null;
   tray.setToolTip(lastUnread > 0
-    ? `Bubbly — ${lastUnread} unread (click to show)`
-    : `Bubbly — click to show/hide${hk ? ` (${hk})` : ''}`);
+    ? `Social Bubble Central — ${lastUnread} unread (click to show)`
+    : `Social Bubble Central — click to show/hide${hk ? ` (${hk})` : ''}`);
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: hk ? `Show / Hide\t${hk}` : 'Show / Hide', click: toggleVisibility },
     { type: 'separator' },
@@ -440,7 +447,7 @@ function updateTray() {
       click: (item) => applySettings({ launchAtStartup: item.checked })
     },
     { type: 'separator' },
-    { label: 'Quit Bubbly', click: () => { quitting = true; app.quit(); } }
+    { label: 'Quit Social Bubble Central', click: () => { quitting = true; app.quit(); } }
   ]));
 }
 
@@ -592,7 +599,7 @@ function broadcastAppearance() {
 }
 
 // What the renderers see: stored settings plus runtime status.
-const publicSettings = () => ({ ...settings, hotkeyOk });
+const publicSettings = () => ({ ...settings, hotkeyOk, appVersion: app.getVersion() });
 
 // (Re)bind the global show/hide shortcut. Returns false if it's unusable or
 // another app already owns it.
@@ -603,7 +610,7 @@ function bindHotkey(acc) {
 
 function applySettings(patch) {
   const prev = { ...settings };
-  const { hotkeyOk: _ignored, ...clean } = patch || {};
+  const { hotkeyOk: _ignored, appVersion: _v, ...clean } = patch || {};
   settings = normalizeLayout({ ...settings, ...clean });
 
   if (prev.hotkey !== settings.hotkey) {
@@ -817,7 +824,7 @@ ipcMain.on('bubble:reveal', (e) => {
 const ZOOM_KEYS = new Set(['=', '+', '-', '_', '0']);
 const hardenedSessions = new WeakSet();
 
-// Sign-in pop-ups that must stay inside Bubbly (sharing the service's session)
+// Sign-in pop-ups that must stay inside Social Bubble Central (sharing the service's session)
 // so the login completes; any other link opens in the default browser.
 const AUTH_HINTS = /accounts\.google|appleid\.apple|login\.live|login\.microsoft|facebook\.com\/(login|dialog|oauth)|idbroker\.webex|id\.vk\.com|oauth\.vk\.com|zoom\.us\/(signin|google_oauth|facebook_oauth|saml)|oauth|signin|sign-in|auth|sso/i;
 
@@ -900,7 +907,7 @@ if (!gotLock) {
   });
 
   app.whenReady().then(() => {
-    // Bring back bubbles that were floating when Bubbly last quit. Created before
+    // Bring back bubbles that were floating when Social Bubble Central last quit. Created before
     // the rail so its first listDetached() already knows about them.
     const restore = (settings.floating || []).map(floatTarget).filter(Boolean);
     settings.floating = [];
@@ -915,11 +922,11 @@ if (!gotLock) {
 
     if (!hotkeyOk) {
       const hk = displayAccelerator(settings.hotkey);
-      console.warn(`${hk} is taken by another app — use the tray icon to show Bubbly.`);
+      console.warn(`${hk} is taken by another app — use the tray icon to show Social Bubble Central.`);
       if (process.platform === 'win32') {
         tray.displayBalloon({
-          title: 'Bubbly shortcut unavailable',
-          content: `${hk} is used by another app. Pick a new show/hide shortcut in Bubbly's Settings.`
+          title: 'Social Bubble Central shortcut unavailable',
+          content: `${hk} is used by another app. Pick a new show/hide shortcut in Social Bubble Central's Settings.`
         });
       }
     }
