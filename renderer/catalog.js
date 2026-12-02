@@ -154,6 +154,14 @@ const CATALOG = [
     note: 'Direct messages'        // its mobile site sends you to the app, so it stays on desktop layout
   },
   {
+    type: 'threads', group: 'social',
+    name: 'Threads',
+    url: 'https://www.threads.com/',
+    domain: 'threads.com',
+    color: '#F2F2F2',              // light bubble, dark logo (Threads' own black/white look)
+    note: 'Messages may need the app'
+  },
+  {
     type: 'bluesky', group: 'social',
     name: 'Bluesky Chat',
     url: 'https://bsky.app/messages',

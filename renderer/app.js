@@ -917,7 +917,8 @@ function catalogCard(cat, { selectable } = {}) {
   const card = document.createElement('div');
   card.className = 'catalog-card';
   card.dataset.type = cat.type;
-  card.dataset.search = `${cat.name} ${cat.type} ${cat.note || ''}`.toLowerCase();
+  const group = (CATALOG_GROUPS.find((g) => g.id === (cat.group || 'messaging')) || {}).name || '';
+  card.dataset.search = `${cat.name} ${cat.type} ${cat.note || ''} ${group}`.toLowerCase();   // "social" finds the Social group
   card.appendChild(iconNode(cat, 'dot'));
   const label = document.createElement('span');
   label.textContent = cat.name;
