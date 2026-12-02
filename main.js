@@ -4,7 +4,7 @@ const { app, BrowserWindow, Tray, Menu, nativeImage, nativeTheme, ipcMain, scree
 const path = require('path');
 const fs = require('fs');
 const { displayAccelerator, isValidAccelerator } = require('./renderer/hotkey.js');
-const { resolveTheme, normalizeAppearance } = require('./renderer/themes.js');
+const { normalizeAppearance } = require('./renderer/themes.js');
 
 const RAIL_W = 84;
 const V_MARGIN = 10;
@@ -128,51 +128,20 @@ function persistSettings() {
 }
 
 // ---------------------------------------------------------------------------
-// Procedural tray icon (no binary assets needed)
+// App + tray icons (generated from build/icon-src by `npm run icon`)
 // ---------------------------------------------------------------------------
-// The tray dot uses the current theme's accent colour.
-function accentRgb() {
-  const { vars } = resolveTheme(appearance(), nativeTheme.shouldUseDarkColors);
-  const m = /^#([0-9a-f]{6})$/i.exec(vars['--accent'] || '');
-  const n = m ? parseInt(m[1], 16) : 0x7c5cff;
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
+const ASSETS = path.join(__dirname, 'assets');
+const APP_ICON = path.join(ASSETS, 'icon-256.png');
 
+// The bubble-cluster icon; with unread messages it carries a red dot.
+// Electron picks tray@2x.png automatically on high-DPI screens.
+const trayImages = {};
 function trayIcon(hasUnread) {
-  const size = 32;
-  const buf = Buffer.alloc(size * size * 4); // BGRA
-  const base = hasUnread ? [255, 77, 94] : accentRgb();
-  const c = size / 2;
-  const r = c - 1.5;
-
-  const put = (x, y, rgb, a) => {
-    const i = (y * size + x) * 4;
-    const na = Math.max(buf[i + 3], a);
-    buf[i] = Math.round((rgb[2] * a) / 255);
-    buf[i + 1] = Math.round((rgb[1] * a) / 255);
-    buf[i + 2] = Math.round((rgb[0] * a) / 255);
-    buf[i + 3] = na;
-  };
-
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const d = Math.hypot(x - c + 0.5, y - c + 0.5);
-      if (d <= r) {
-        const a = d <= r - 1.2 ? 255 : Math.round(255 * (r - d) / 1.2);
-        put(x, y, base, a);
-      }
-    }
+  const key = hasUnread ? 'unread' : 'normal';
+  if (!trayImages[key]) {
+    trayImages[key] = nativeImage.createFromPath(path.join(ASSETS, hasUnread ? 'tray-unread.png' : 'tray.png'));
   }
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const d = Math.hypot(x - size * 0.38, y - size * 0.38);
-      if (d <= 3.4) {
-        const a = d <= 2.4 ? 230 : Math.round(230 * (3.4 - d));
-        if (a > buf[(y * size + x) * 4 + 3] - 20) put(x, y, [255, 255, 255], a);
-      }
-    }
-  }
-  return nativeImage.createFromBitmap(buf, { width: size, height: size });
+  return trayImages[key];
 }
 
 // ---------------------------------------------------------------------------
@@ -359,6 +328,7 @@ function snapAfterDrag() {
 // ---------------------------------------------------------------------------
 function createWindow() {
   win = new BrowserWindow({
+    icon: APP_ICON,
     width: RAIL_W,
     height: 320,
     frame: false,
@@ -501,6 +471,7 @@ function createBubbleWindow(svc) {
   startY = clamp(startY, wa.y, wa.y + wa.height - BUBBLE_H);
 
   const w = new BrowserWindow({
+    icon: APP_ICON,
     width: BUBBLE_W,
     height: BUBBLE_H,
     x: startX,

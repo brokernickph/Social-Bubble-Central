@@ -3,6 +3,15 @@
 All notable changes to Social Bubble Central (originally "Bubbly"). Compared against the original release
 (`0d68022`, "Initial commit: Social Bubble Central, an edge-docked floating messenger hub").
 
+## [1.1.1] — 2026-12-02
+
+![New icon](build/icon-256.png)
+
+- **New app icon**: a chat bubble at the centre of a cluster of service
+  bubbles. Used for the installer, the app and taskbar, the tray (with a red
+  dot when you have unread messages) and the welcome screen. Small sizes use
+  simplified drawings so the icon stays crisp at 16px.
+
 ## [1.1.0] — 2026-12-02
 
 **Renamed to Social Bubble Central**, by brokernickph. Upgrading from a "Bubbly"

@@ -1,4 +1,6 @@
-# 🫧 Social Bubble Central
+<p align="center"><img src="build/icon-256.png" width="128" alt="Social Bubble Central icon"></p>
+
+# Social Bubble Central
 
 **[⬇ Download the latest Windows installer](https://github.com/brokernickph/Social-Bubble-Central/releases/latest)** · by [brokernickph](https://github.com/brokernickph) · MIT license
 
@@ -76,7 +78,7 @@ you've switched.
 
 ```
 npm install          # first time, pulls in electron-builder
-npm run icon         # regenerate build/icon.ico (only if you change the icon)
+npm run icon         # rebuild the icons from build/icon-src/*.svg (only if you change them)
 npm run dist         # build the installer + portable exe into dist/
 ```
 
@@ -94,9 +96,11 @@ runs [`.github/workflows/release.yml`](.github/workflows/release.yml) on a Windo
 which runs the tests, builds the installer and portable exe, and attaches them to a
 GitHub release using the notes in `docs/release-notes/<tag>.md`.
 
-The app icon (`build/icon.ico`) is generated procedurally by `tools/make-icon.js` —
-no binary assets are checked in. To ship without the SmartScreen warning you'd add a
-code-signing certificate via electron-builder's `win.certificateFile`.
+The icon is drawn in SVG in `build/icon-src/` (a full version for 48px and up, a
+simpler one for 24–32px and the simplest for 16px). `npm run icon` turns those into
+`build/icon.ico`, the previews and the tray icons in `assets/`. To ship without the
+SmartScreen warning you'd add a code-signing certificate via electron-builder's
+`win.certificateFile`.
 
 ## Included services
 

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="main" x1=".15" y1=".1" x2=".85" y2=".95">
+      <stop offset="0" stop-color="#A78BFA"/><stop offset=".55" stop-color="#7C3AED"/><stop offset="1" stop-color="#5B21B6"/>
+    </linearGradient>
+    <linearGradient id="cyan" x1=".2" y1=".1" x2=".8" y2=".95">
+      <stop offset="0" stop-color="#7DD3FC"/><stop offset="1" stop-color="#0284C7"/>
+    </linearGradient>
+    <path id="bub" d="M104 54c54 0 96 39 96 89s-42 89-96 89c-13 0-26-2-37-7l-51 24 13-45c-14-16-21-37-21-61 0-50 42-89 96-89z"/>
+    <mask id="gap" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">
+      <rect width="256" height="256" fill="#fff"/>
+      <use href="#bub" fill="#000" stroke="#000" stroke-width="26" stroke-linejoin="round"/>
+    </mask>
+  </defs>
+  <circle cx="200" cy="58" r="54" fill="url(#cyan)" mask="url(#gap)"/>
+  <use href="#bub" fill="url(#main)"/>
+  
+</svg>

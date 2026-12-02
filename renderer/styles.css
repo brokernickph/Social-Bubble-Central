@@ -483,7 +483,7 @@ body.peeking.has-unread #peek-glow {
   gap: 12px;
 }
 
-.hero-mark { font-size: 44px; margin-bottom: 4px; }
+.hero-mark { width: 96px; height: 96px; margin-bottom: 4px; }
 
 h1 { font-size: 22px; font-weight: 700; }
 h2 { font-size: 18px; font-weight: 700; margin-bottom: 16px; }
