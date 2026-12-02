@@ -30,7 +30,7 @@ const svcName = svc.account ? `${svc.name} · ${svc.account}` : (svc.name || 'Ch
 const label = isChat ? `${svc.chatName} · ${svcName}` : svcName;
 document.title = `${label} — Social Bubble Central`;
 document.getElementById('bar-name').textContent = label;
-document.getElementById('head').title = `${label} — drag to move · click to open`;
+document.getElementById('head').title = `${label} — click to open or close · drag to move`;
 fillIcon(document.getElementById('head-icon'));
 fillIcon(document.getElementById('bar-icon'));
 
@@ -115,16 +115,29 @@ document.getElementById('btn-reload').addEventListener('click', () => { try { wv
     const wasClick = !down.moved;
     down = null;
     window.bubbleApi.drag('end', e.screenX, e.screenY);
-    if (wasClick && e.type === 'pointerup') setCollapsed(false);
+    if (wasClick && e.type === 'pointerup') setCollapsed(!collapsed);   // click = open / close the chat
   };
   head.addEventListener('pointerup', finish);
   head.addEventListener('pointercancel', finish);
-  head.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') setCollapsed(false); });
+  head.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') setCollapsed(!collapsed); });
 }
 
 // Start expanded (the window opens at panel size), or as a head when the
 // bubble was dragged off the rail and dropped on the desktop.
-const startCollapsed = new URLSearchParams(location.search).get('collapsed') === '1';
+const startParams = new URLSearchParams(location.search);
+const startCollapsed = startParams.get('collapsed') === '1';
+// Where the icon sits in the window when the chat is open (set by main.js):
+// the chat opens toward the middle of the screen.
+const setSides = (right, bottom) => {
+  document.body.classList.toggle('head-right', !!right);
+  document.body.classList.toggle('head-bottom', !!bottom);
+};
+setSides(startParams.get('right') === '1', startParams.get('bottom') === '1');
+window.bubbleApi.onLayout(({ mode, right, bottom }) => {
+  setSides(right, bottom);
+  collapsed = mode === 'collapsed';
+  document.body.classList.toggle('collapsed', collapsed);
+});
 document.body.classList.toggle('collapsed', startCollapsed);
 if (startCollapsed) setCollapsed(true);
 
