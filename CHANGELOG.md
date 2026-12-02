@@ -22,10 +22,13 @@ All notable changes to Social Bubble Central (originally "Bubbly"). Compared aga
 - **Drag bubbles off the bar.** Drag any service or pinned-chat bubble off the
   rail and drop it on the desktop: its chat window opens right there as a
   floating bubble. Dropping on the rail still reorders.
-- **Floating bubble heads open on click.** A minimised floating bubble (the
-  round head) now moves itself when dragged, so a click reaches it and opens
-  the chat. Before, on Windows the click was taken by window dragging and the
-  head wouldn't open.
+- **Click a floating bubble to open or close its chat.** The bubble icon stays
+  where you put it, and clicking it toggles its chat window, which opens toward
+  the middle of the screen (below a bubble near the top, above one near the
+  bottom, to the left or right likewise) so it never runs off screen. Drag the
+  icon anywhere; the chat then opens on the side with room. (The icon moves
+  itself rather than using a window drag region, which on Windows swallowed
+  clicks.)
 - **Update button.** Settings → Updates checks the latest GitHub release and,
   when it's newer, *Update to x.y.z* downloads the installer, verifies its size
   and SHA-256 against the release, opens it and closes the app so it can

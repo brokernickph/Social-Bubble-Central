@@ -932,3 +932,5 @@ button.primary.big { padding: 13px 34px; font-size: 15px; border-radius: calc(14
   background: var(--danger);
   border: 2px solid var(--ring);
 }
+/* the collapsed rail is too narrow for messages (they'd wrap one word per line) */
+#app.collapsed #toast { display: none; }
