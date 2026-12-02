@@ -660,8 +660,13 @@ ipcMain.handle('mode:set', (e, m) => {
 });
 
 ipcMain.on('rail:size', (e, size) => {
+  const prevW = railSize.w;
   railSize = { w: Math.max(140, size.w || 0), h: Math.max(140, size.h || 0) };
-  if (!expanded && win.isVisible()) animateTo(targetBounds(), 120);
+  if (!win.isVisible()) return;
+  // Collapsed: the window is the rail. Expanded horizontal: the window is at
+  // least as wide as the bar, so a wider bar (e.g. after switching layout with
+  // the panel open, or adding a service) must widen the window too.
+  if (!expanded || (isHorizontal() && railSize.w !== prevW)) animateTo(targetBounds(), 120);
 });
 
 ipcMain.on('window:hide', () => { if (win) win.hide(); });

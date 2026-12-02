@@ -5,6 +5,9 @@ All notable changes to Bubbly. Compared against the original release
 
 ## [Unreleased]
 
+Store-ready screenshots and listing copy for this release are in
+[docs/store](docs/store/STORE_LISTING.md).
+
 ![Rail before and after](docs/screenshots/0-rail-before-after.png)
 
 ### Added
@@ -52,6 +55,9 @@ All notable changes to Bubbly. Compared against the original release
   zoom steps and shortcut recording.
 
 ### Fixed
+- **Horizontal bar squeezed when switching layout with the panel open.** The
+  bar stayed as narrow as the panel and cut off bubbles; the window now widens
+  to fit the bar.
 - **Dragging could be undone on Linux.** Late window-move events from Bubbly's
   own slide animation were mistaken for a drag, which could snap the rail back
   or make it creep. Bubbly now recognises its own moves, and a real drag stops
