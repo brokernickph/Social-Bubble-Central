@@ -38,6 +38,7 @@ const DEFAULTS = {
   collapseOnBlur: true,       // collapse panel when focus leaves the app
   launchAtStartup: false,
   autoFit: true,              // zoom wide sites out until they fit the panel/bubble
+  keepSignedIn: true,         // keep sites' session-only login cookies across restarts
   autoUpdateCheck: true,      // look for a newer GitHub release once a day
   lastUpdateCheck: 0,         // ms timestamp of the last automatic check
   panelWidth: 440,
@@ -381,6 +382,11 @@ function createWindow() {
       win.hide();
     }
   });
+
+  // Windows is shutting down / signing out: let the app close (closing the
+  // window normally only hides it) and save logins while there's time.
+  win.on('query-session-end', () => { quitting = true; flushLogins(); });
+  win.on('session-end', () => { quitting = true; flushLogins(); app.quit(); });
 }
 
 function toggleVisibility() {
@@ -619,7 +625,7 @@ function resizeBubble(sender, mode) {
 // Settings mutation + side effects
 // ---------------------------------------------------------------------------
 // Floating bubbles follow the theme too.
-const APPEARANCE_KEYS = ['theme', 'accent', 'roundness', 'shape', 'opacity'];
+const APPEARANCE_KEYS = ['theme', 'accent', 'roundness', 'shape', 'opacity', 'font', 'textScale', 'chatBrightness', 'customColors'];
 const appearance = () => normalizeAppearance(Object.fromEntries(APPEARANCE_KEYS.map((k) => [k, settings[k]])));
 function broadcastAppearance() {
   for (const w of detached.values()) {
@@ -669,7 +675,7 @@ function applySettings(patch) {
   updateTray();
   if (win) win.webContents.send('bubbly:settings-changed', publicSettings());
 
-  if (APPEARANCE_KEYS.some((k) => prev[k] !== settings[k])) broadcastAppearance();
+  if (APPEARANCE_KEYS.some((k) => JSON.stringify(prev[k]) !== JSON.stringify(settings[k]))) broadcastAppearance();
 
   // Reload chats so the passkey patch applies (or stops applying) immediately.
   if (prev.blockPasskeys !== settings.blockPasskeys) reloadAllWebviews();
@@ -914,6 +920,46 @@ ipcMain.on('bubble:reveal', (e) => {
 const ZOOM_KEYS = new Set(['=', '+', '-', '_', '0']);
 const hardenedSessions = new WeakSet();
 
+// ---------------------------------------------------------------------------
+// Staying signed in across restarts
+// ---------------------------------------------------------------------------
+// Some sites (Messenger/Facebook among them) sign you in with "session" cookies,
+// which a browser deletes when it closes, so every PC restart meant logging in
+// again. With keepSignedIn on, such cookies are re-saved with a 30-day expiry,
+// renewed each time the site updates them. Cookies are also written to disk
+// regularly and before quitting, so a shutdown doesn't lose a fresh login.
+const KEEP_COOKIE_DAYS = 30;
+const chatSessions = new Set();
+
+function persistentCookie(cookie) {
+  const host = String(cookie.domain || '').replace(/^\./, '');
+  if (!host) return null;
+  const c = {
+    url: `${cookie.secure ? 'https' : 'http'}://${host}${cookie.path || '/'}`,
+    name: cookie.name,
+    value: cookie.value,
+    path: cookie.path || '/',
+    secure: !!cookie.secure,
+    httpOnly: !!cookie.httpOnly,
+    expirationDate: Math.floor(Date.now() / 1000) + KEEP_COOKIE_DAYS * 86400
+  };
+  if (!cookie.hostOnly) c.domain = cookie.domain;          // keep it valid for subdomains too
+  if (cookie.sameSite && cookie.sameSite !== 'unspecified') c.sameSite = cookie.sameSite;
+  return c;
+}
+
+function keepSessionCookies(ses) {
+  ses.cookies.on('changed', (e, cookie, cause, removed) => {
+    if (removed || !cookie.session || settings.keepSignedIn === false) return;
+    const c = persistentCookie(cookie);
+    if (c) ses.cookies.set(c).catch(() => { /* site-specific cookie the browser won't accept back */ });
+  });
+}
+
+function flushLogins() {
+  return Promise.all([...chatSessions].map((ses) => ses.cookies.flushStore().catch(() => {})));
+}
+
 // Sign-in pop-ups that must stay inside Social Bubble Central (sharing the service's session)
 // so the login completes; any other link opens in the default browser.
 const AUTH_HINTS = /accounts\.google|appleid\.apple|login\.live|login\.microsoft|facebook\.com\/(login|dialog|oauth)|idbroker\.webex|id\.vk\.com|oauth\.vk\.com|zoom\.us\/(signin|google_oauth|facebook_oauth|saml)|oauth|signin|sign-in|auth|sso/i;
@@ -964,6 +1010,8 @@ app.on('web-contents-created', (event, contents) => {
   // One handler per session (each service has its own persist:<id> partition).
   if (!hardenedSessions.has(contents.session)) {
     hardenedSessions.add(contents.session);
+    chatSessions.add(contents.session);
+    keepSessionCookies(contents.session);
     contents.session.setPermissionRequestHandler((wc, permission, cb) => {
       cb(['notifications', 'media', 'clipboard-sanitized-write', 'fullscreen', 'pointerLock'].includes(permission));
     });
@@ -1010,6 +1058,14 @@ if (!gotLock) {
     // "Match system": the renderers re-theme themselves; the tray dot follows here.
     nativeTheme.on('updated', () => updateTray());
 
+    // Write logins to disk every minute too, so a crash or power cut loses little.
+    setInterval(flushLogins, 60 * 1000);
+    try {
+      const { powerMonitor } = require('electron');
+      powerMonitor.on('shutdown', () => { quitting = true; flushLogins(); });   // Linux / macOS
+      powerMonitor.on('suspend', () => flushLogins());                       // sleep or hibernate
+    } catch { /* not available */ }
+
     // Look for a newer release shortly after start, at most once a day.
     setTimeout(() => {
       if (settings.autoUpdateCheck !== false && Date.now() - (settings.lastUpdateCheck || 0) > 20 * 3600 * 1000) {
@@ -1032,7 +1088,15 @@ if (!gotLock) {
     screen.on('work-area-size-changed', () => animateTo(targetBounds(), 0));
   });
 
-  app.on('before-quit', () => { quitting = true; });
+  // Before quitting, write logins to disk (once), then carry on quitting.
+  let loginsFlushed = false;
+  app.on('before-quit', (e) => {
+    quitting = true;
+    if (loginsFlushed) return;
+    e.preventDefault();
+    loginsFlushed = true;
+    Promise.race([flushLogins(), new Promise((r) => setTimeout(r, 1500))]).finally(() => app.quit());
+  });
   app.on('will-quit', () => globalShortcut.unregisterAll());
   app.on('window-all-closed', () => app.quit());
 }

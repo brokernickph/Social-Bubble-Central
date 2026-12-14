@@ -99,6 +99,39 @@
                 </label>
                 <div class="accent-row" id="accent-row"></div>
               </div>
+              <div class="row stack" id="custom-colors" hidden>
+                <label>Custom colours
+                  <small>Pick your own; the rest of the theme is worked out from these</small>
+                </label>
+                <div class="color-grid">
+                  <label class="color-pick"><input type="color" data-color="bg" /><span>Background</span></label>
+                  <label class="color-pick"><input type="color" data-color="surface" /><span>Panels</span></label>
+                  <label class="color-pick"><input type="color" data-color="text" /><span>Text</span></label>
+                  <label class="color-pick"><input type="color" data-color="accent" /><span>Accent</span></label>
+                  <label class="color-pick"><input type="color" data-color="accent2" /><span>Highlight</span></label>
+                </div>
+                <small class="warn" id="custom-contrast" hidden>Text and background are too close to read easily — try a lighter or darker text colour.</small>
+              </div>
+              <div class="row">
+                <label>Font
+                  <small>For Social Bubble Central itself</small>
+                </label>
+                <select id="sel-font" class="select"></select>
+              </div>
+              <div class="row">
+                <label>Text size
+                  <small>Menus, settings and headers (chat pages use Ctrl +/−)</small>
+                </label>
+                <input type="range" id="rng-textscale" min="85" max="130" step="5" />
+                <span class="val" id="val-textscale"></span>
+              </div>
+              <div class="row">
+                <label>Chat brightness
+                  <small>Dim bright chat pages at night, or brighten dim ones</small>
+                </label>
+                <input type="range" id="rng-brightness" min="50" max="110" step="5" />
+                <span class="val" id="val-brightness"></span>
+              </div>
               <div class="row">
                 <label>Corner roundness
                   <small>Panels, cards, buttons and the rail — from square to extra-round</small>
@@ -125,7 +158,7 @@
               </div>
               <div class="row">
                 <label>Reset appearance
-                  <small>Back to Midnight, theme accent, normal corners, circles</small>
+                  <small>Back to Midnight with the default font, sizes and colours</small>
                 </label>
                 <button class="ghost-btn" id="btn-reset-look">Reset</button>
               </div>
@@ -214,6 +247,13 @@
               <div class="row toggle-row">
                 <label>Launch at startup</label>
                 <button class="toggle" id="tgl-startup"></button>
+              </div>
+              <div class="row toggle-row">
+                <label>Keep me signed in after restarts
+                  <small>Some sites (like Messenger) sign you out when the app closes. This keeps
+                  their logins for 30 days at a time, so restarting your PC doesn't sign you out.</small>
+                </label>
+                <button class="toggle" id="tgl-keepsignedin"></button>
               </div>
               <div class="row toggle-row">
                 <label>Block passkey prompts

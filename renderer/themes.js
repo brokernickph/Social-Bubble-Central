@@ -108,17 +108,90 @@ const BUBBLE_SHAPES = [
 //   roundness  corner roundness of panels, cards and buttons, 0–160 (%)
 //   shape      BUBBLE_SHAPES id
 //   opacity    rail/panel background opacity, 60–100 (%), or null = theme default
-const APPEARANCE_DEFAULTS = { theme: 'midnight', accent: null, roundness: 100, shape: 'circle', opacity: null };
+// Fonts that ship with Windows (with look-alike fallbacks elsewhere).
+const FONTS = [
+  { id: 'system', name: 'Segoe UI (Windows default)', css: "'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif" },
+  { id: 'bahnschrift', name: 'Bahnschrift', css: "Bahnschrift, 'DIN Alternate', 'Segoe UI', sans-serif" },
+  { id: 'calibri', name: 'Calibri', css: "Calibri, Carlito, 'Segoe UI', sans-serif" },
+  { id: 'arial', name: 'Arial', css: "Arial, 'Liberation Sans', Helvetica, sans-serif" },
+  { id: 'verdana', name: 'Verdana', css: "Verdana, 'DejaVu Sans', sans-serif" },
+  { id: 'tahoma', name: 'Tahoma', css: "Tahoma, 'DejaVu Sans', sans-serif" },
+  { id: 'trebuchet', name: 'Trebuchet MS', css: "'Trebuchet MS', 'Segoe UI', sans-serif" },
+  { id: 'georgia', name: 'Georgia (serif)', css: "Georgia, 'DejaVu Serif', serif" },
+  { id: 'cambria', name: 'Cambria (serif)', css: "Cambria, Caladea, Georgia, serif" },
+  { id: 'consolas', name: 'Consolas (monospace)', css: "Consolas, 'Cascadia Mono', 'DejaVu Sans Mono', monospace" },
+  { id: 'comic', name: 'Comic Sans MS', css: "'Comic Sans MS', 'Comic Neue', cursive" }
+];
+
+// Colours of the Custom theme; everything else is worked out from these.
+const CUSTOM_DEFAULTS = { bg: '#11121a', surface: '#23243a', text: '#eceaf6', accent: '#7c5cff', accent2: '#4dc9ff' };
+const CUSTOM_KEYS = Object.keys(CUSTOM_DEFAULTS);
+
+const APPEARANCE_DEFAULTS = {
+  theme: 'midnight', accent: null, roundness: 100, shape: 'circle', opacity: null,
+  font: 'system', textScale: 100, chatBrightness: 100, customColors: null
+};
+
+const HEX = /^#[0-9a-f]{6}$/i;
+function luminance(hex) {
+  const n = parseInt(String(hex).slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+    .map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
+    .reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+}
+function contrastRatio(a, b) {
+  const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+}
+
+// A full theme from the five Custom colours.
+function customTheme(colors) {
+  const c = { ...CUSTOM_DEFAULTS, ...(colors || {}) };
+  const dark = luminance(c.bg) < 0.3;
+  const tint = (pct) => `color-mix(in srgb, ${c.text} ${pct}%, transparent)`;
+  return {
+    id: 'custom', name: 'Custom', dark,
+    vars: {
+      ...(dark ? DARK_BASE : LIGHT_BASE),
+      '--accent': c.accent,
+      '--accent-2': c.accent2,
+      '--accent-end': `color-mix(in srgb, ${c.accent} 78%, black)`,
+      '--on-accent': luminance(c.accent) > 0.6 ? '#111318' : '#ffffff',
+      '--bg': `color-mix(in srgb, ${c.bg} 93%, transparent)`,
+      '--surface': c.surface,
+      '--solid': c.bg,
+      '--ring': c.bg,
+      '--text': c.text,
+      '--text-dim': `color-mix(in srgb, ${c.text} 62%, ${c.bg})`,
+      '--bg-soft': tint(6),
+      '--bg-softer': tint(11),
+      '--stroke': tint(11),
+      '--header-tint': tint(3),
+      '--scrollbar': tint(20)
+    }
+  };
+}
 
 const clampNum = (v, lo, hi, dflt) => (Number.isFinite(+v) && v !== null && v !== '' ? Math.min(hi, Math.max(lo, +v)) : dflt);
 
+function normalizeCustomColors(colors) {
+  if (!colors || typeof colors !== 'object') return null;
+  const out = {};
+  for (const k of CUSTOM_KEYS) out[k] = HEX.test(colors[k] || '') ? colors[k].toLowerCase() : CUSTOM_DEFAULTS[k];
+  return out;
+}
+
 function normalizeAppearance(a = {}) {
   return {
-    theme: a.theme === 'system' || THEMES.some((t) => t.id === a.theme) ? a.theme : APPEARANCE_DEFAULTS.theme,
+    theme: a.theme === 'system' || a.theme === 'custom' || THEMES.some((t) => t.id === a.theme) ? a.theme : APPEARANCE_DEFAULTS.theme,
     accent: ACCENTS.some((x) => x.id === a.accent) ? a.accent : null,
     roundness: clampNum(a.roundness, 0, 160, APPEARANCE_DEFAULTS.roundness),
     shape: BUBBLE_SHAPES.some((x) => x.id === a.shape) ? a.shape : APPEARANCE_DEFAULTS.shape,
-    opacity: a.opacity == null ? null : clampNum(a.opacity, 60, 100, null)
+    opacity: a.opacity == null ? null : clampNum(a.opacity, 60, 100, null),
+    font: FONTS.some((f) => f.id === a.font) ? a.font : 'system',
+    textScale: clampNum(a.textScale, 85, 130, 100),
+    chatBrightness: clampNum(a.chatBrightness, 50, 110, 100),
+    customColors: normalizeCustomColors(a.customColors)
   };
 }
 
@@ -135,7 +208,7 @@ function resolveTheme(appearanceOrTheme, accentOrDark, maybeDark) {
     : normalizeAppearance({ theme: appearanceOrTheme, accent: accentOrDark });
   const prefersDark = typeof appearanceOrTheme === 'object' ? accentOrDark : maybeDark;
 
-  let theme = themeById(a.theme);
+  let theme = a.theme === 'custom' ? customTheme(a.customColors) : themeById(a.theme);
   if (!theme) theme = prefersDark === false ? themeById('daylight') : themeById('midnight');
   const vars = { ...theme.vars };
   const accent = ACCENTS.find((x) => x.id === a.accent);
@@ -148,6 +221,9 @@ function resolveTheme(appearanceOrTheme, accentOrDark, maybeDark) {
   }
   vars['--round'] = String(a.roundness / 100);
   vars['--bubble-radius'] = BUBBLE_SHAPES.find((x) => x.id === a.shape).radius;
+  vars['--font-family'] = FONTS.find((f) => f.id === a.font).css;
+  vars['--text-scale'] = String(a.textScale / 100);
+  vars['--chat-brightness'] = String(a.chatBrightness / 100);
   return { theme, vars, appearance: a };
 }
 
@@ -173,7 +249,7 @@ function onSystemThemeChange(cb) {
 
 if (typeof module !== 'undefined') {
   module.exports = {
-    THEMES, ACCENTS, SYSTEM_THEME, BUBBLE_SHAPES, APPEARANCE_DEFAULTS,
-    themeById, resolveTheme, normalizeAppearance
+    THEMES, ACCENTS, SYSTEM_THEME, BUBBLE_SHAPES, APPEARANCE_DEFAULTS, FONTS, CUSTOM_DEFAULTS,
+    themeById, resolveTheme, normalizeAppearance, customTheme, contrastRatio
   };
 }

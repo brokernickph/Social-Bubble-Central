@@ -58,3 +58,33 @@ test('resolveTheme applies system, accent, roundness, shape and opacity', () => 
   // older call form still works
   assert.equal(resolveTheme('graphite', null, true).theme.id, 'graphite');
 });
+
+const { customTheme, contrastRatio, FONTS, CUSTOM_DEFAULTS } = require('../renderer/themes.js');
+
+test('custom theme: picked colours, dark/light detection and readable defaults', () => {
+  const light = customTheme({ bg: '#fdf6e3', surface: '#ffffff', text: '#073642', accent: '#d33682', accent2: '#2aa198' });
+  assert.equal(light.dark, false);
+  assert.equal(light.vars['--solid'], '#fdf6e3');
+  assert.equal(light.vars['--accent'], '#d33682');
+  assert.equal(customTheme(CUSTOM_DEFAULTS).dark, true);
+  for (const k of REQUIRED) assert.ok(light.vars[k], `custom theme is missing ${k}`);
+  assert.ok(contrastRatio(CUSTOM_DEFAULTS.text, CUSTOM_DEFAULTS.bg) >= 7);
+  const r = resolveTheme({ theme: 'custom', customColors: { bg: '#000000' } }, true);
+  assert.equal(r.theme.id, 'custom');
+  assert.equal(r.vars['--text'], CUSTOM_DEFAULTS.text);        // missing colours fall back
+});
+
+test('fonts, text size and chat brightness', () => {
+  assert.ok(FONTS.length >= 8 && FONTS[0].id === 'system');
+  const a = normalizeAppearance({ font: 'nope', textScale: 500, chatBrightness: 10,
+    customColors: { bg: 'red', text: '#ABCDEF' } });
+  assert.equal(a.font, 'system');
+  assert.equal(a.textScale, 130);
+  assert.equal(a.chatBrightness, 50);
+  assert.equal(a.customColors.bg, CUSTOM_DEFAULTS.bg);          // invalid → default
+  assert.equal(a.customColors.text, '#abcdef');
+  const v = resolveTheme({ font: 'georgia', textScale: 115, chatBrightness: 80 }, true).vars;
+  assert.match(v['--font-family'], /^Georgia/);
+  assert.equal(v['--text-scale'], '1.15');
+  assert.equal(v['--chat-brightness'], '0.8');
+});
