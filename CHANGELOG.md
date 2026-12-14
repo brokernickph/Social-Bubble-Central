@@ -3,6 +3,30 @@
 All notable changes to Social Bubble Central (originally "Bubbly"). Compared against the original release
 (`0d68022`, "Initial commit: Social Bubble Central, an edge-docked floating messenger hub").
 
+## [1.3.0] — 2026-12-14
+
+- **Stay signed in after restarting your PC.** Some sites, Messenger among them,
+  sign you in with cookies that a browser deletes when it closes, so every
+  restart meant logging in again. Those logins are now kept for 30 days at a
+  time (renewed whenever the site refreshes them). Settings → System →
+  *Keep me signed in after restarts* (on by default).
+- **Logins are saved to disk reliably**: every minute, before sleep, when
+  quitting, and when Windows shuts down or signs out. Before, closing the
+  window only hid it, which also kept Windows from closing the app cleanly at
+  shutdown, so a fresh login could be lost.
+- **Custom theme.** Pick your own background, panel, text, accent and
+  highlight colours (Settings → Appearance → Custom); the rest of the theme is
+  worked out from them, with a warning if the text would be hard to read. It
+  starts from the theme you were using.
+- **Fonts.** Choose the font for Social Bubble Central itself from the fonts
+  that come with Windows (Segoe UI, Bahnschrift, Calibri, Arial, Verdana,
+  Tahoma, Trebuchet MS, Georgia, Cambria, Consolas, Comic Sans MS).
+- **Text size** (85–130%) for menus, settings and headers.
+- **Chat brightness** (50–110%) dims or brightens the chat pages themselves,
+  handy at night since most chat sites don't follow your theme.
+- *Reset appearance* also resets these, but keeps your custom colours for
+  later.
+
 ## [1.2.1] — 2026-12-02
 
 - **Click a floating bubble to open or close its chat.** The bubble icon now

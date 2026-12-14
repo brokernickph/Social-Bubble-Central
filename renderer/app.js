@@ -5,7 +5,7 @@
           CATALOG_GROUPS, serverServiceUrl, svcLabel, accountsOf, nextAccountLabel, accountTag,
           serviceLayout, mobileUserAgent, fitToWidth, watchFit,
           THEMES, ACCENTS, SYSTEM_THEME, BUBBLE_SHAPES, APPEARANCE_DEFAULTS, resolveTheme, applyTheme,
-          onSystemThemeChange, normalizeAppearance */
+          onSystemThemeChange, normalizeAppearance, FONTS, CUSTOM_DEFAULTS, customTheme, contrastRatio */
 
 // ---------------------------------------------------------------------------
 // State
@@ -1062,6 +1062,17 @@ function syncSettingsView() {
     sw.setAttribute('aria-checked', String(on));
   }
   const look = normalizeAppearance(settings);
+  const isCustom = look.theme === 'custom';
+  document.getElementById('custom-colors').hidden = !isCustom;
+  const colors = look.customColors || CUSTOM_DEFAULTS;
+  for (const input of document.querySelectorAll('#custom-colors input[type=color]')) input.value = colors[input.dataset.color];
+  if (isCustom) checkCustomContrast(colors);
+  refreshCustomCard();
+  document.getElementById('sel-font').value = look.font;
+  document.getElementById('rng-textscale').value = look.textScale;
+  document.getElementById('val-textscale').textContent = look.textScale + '%';
+  document.getElementById('rng-brightness').value = look.chatBrightness;
+  document.getElementById('val-brightness').textContent = look.chatBrightness + '%';
   document.getElementById('rng-round').value = look.roundness;
   document.getElementById('val-round').textContent = look.roundness + '%';
   const themeVars = resolveTheme({ ...look, opacity: null }).vars;
@@ -1097,6 +1108,7 @@ function syncSettingsView() {
   document.getElementById('tgl-startup').classList.toggle('on', settings.launchAtStartup);
   document.getElementById('tgl-passkey').classList.toggle('on', settings.blockPasskeys !== false);
   document.getElementById('tgl-autofit').classList.toggle('on', settings.autoFit !== false);
+  document.getElementById('tgl-keepsignedin').classList.toggle('on', settings.keepSignedIn !== false);
   if (!recordingHotkey) document.getElementById('btn-hotkey').textContent = displayAccelerator(settings.hotkey);
   document.getElementById('hotkey-warn').hidden = settings.hotkeyOk !== false;
   renderSettingsServices();
@@ -1189,10 +1201,34 @@ function themePreview(vars) {
   return box;
 }
 
+// The five Custom colours taken from whichever theme is showing now.
+function coloursOfCurrentTheme() {
+  const v = resolveTheme({ ...settings, theme: settings.theme === 'custom' ? 'midnight' : settings.theme }).vars;
+  const hex = (x, d) => (/^#[0-9a-f]{6}$/i.test(x || '') ? x : d);
+  return {
+    bg: hex(v['--solid'], CUSTOM_DEFAULTS.bg),
+    surface: hex(v['--surface'], CUSTOM_DEFAULTS.surface),
+    text: hex(v['--text'], CUSTOM_DEFAULTS.text),
+    accent: hex(v['--accent'], CUSTOM_DEFAULTS.accent),
+    accent2: hex(v['--accent-2'], CUSTOM_DEFAULTS.accent2)
+  };
+}
+
+function checkCustomContrast(colors) {
+  const warn = document.getElementById('custom-contrast');
+  warn.hidden = contrastRatio(colors.text, colors.bg) >= 4.5 && contrastRatio(colors.text, colors.surface) >= 4.5;
+}
+
+function refreshCustomCard() {
+  const card = document.querySelector('#theme-grid .custom-card');
+  if (!card) return;
+  card.replaceChild(themePreview(customTheme(settings.customColors).vars), card.firstChild);
+}
+
 function buildAppearance() {
   const grid = document.getElementById('theme-grid');
   grid.setAttribute('role', 'radiogroup');
-  const choices = [SYSTEM_THEME, ...THEMES];
+  const choices = [SYSTEM_THEME, ...THEMES, { id: 'custom', name: 'Custom' }];
   for (const t of choices) {
     const card = document.createElement('button');
     card.className = 'theme-card';
@@ -1205,6 +1241,9 @@ function buildAppearance() {
       split.appendChild(themePreview(resolveTheme('midnight').vars));
       split.appendChild(themePreview(resolveTheme('daylight').vars));
       card.appendChild(split);
+    } else if (t.id === 'custom') {
+      card.appendChild(themePreview(customTheme(settings.customColors).vars));
+      card.classList.add('custom-card');
     } else {
       card.appendChild(themePreview(t.vars));
     }
@@ -1212,7 +1251,10 @@ function buildAppearance() {
     label.textContent = t.name;
     card.appendChild(label);
     card.addEventListener('click', async () => {
-      await window.bubbly.saveSettings({ theme: t.id });
+      const patch = { theme: t.id };
+      // first time on Custom: start from the colours of the theme in use
+      if (t.id === 'custom' && !settings.customColors) patch.customColors = coloursOfCurrentTheme();
+      await window.bubbly.saveSettings(patch);
       syncSettingsView();
     });
     grid.appendChild(card);
@@ -1244,6 +1286,31 @@ function buildAppearance() {
     });
   }
 
+  // Custom colours: live preview while picking, saved when the picker closes.
+  for (const input of document.querySelectorAll('#custom-colors input[type=color]')) {
+    const preview = () => {
+      const colors = { ...(settings.customColors || CUSTOM_DEFAULTS), [input.dataset.color]: input.value };
+      applyTheme(document, { ...settings, theme: 'custom', customColors: colors });
+      checkCustomContrast(colors);
+    };
+    input.addEventListener('input', preview);
+    input.addEventListener('change', async () => {
+      const colors = { ...(settings.customColors || CUSTOM_DEFAULTS), [input.dataset.color]: input.value };
+      await window.bubbly.saveSettings({ theme: 'custom', customColors: colors });
+      refreshCustomCard();
+    });
+  }
+
+  const sel = document.getElementById('sel-font');
+  for (const f of FONTS) {
+    const o = document.createElement('option');
+    o.value = f.id;
+    o.textContent = f.name;
+    o.style.fontFamily = f.css;
+    sel.appendChild(o);
+  }
+  sel.addEventListener('change', () => window.bubbly.saveSettings({ font: sel.value }));
+
   // Sliders preview live while dragging, then save when released.
   const slider = (id, key, unit) => {
     const el = document.getElementById(id);
@@ -1255,6 +1322,8 @@ function buildAppearance() {
   };
   slider('rng-round', 'roundness', '%');
   slider('rng-opacity', 'opacity', '%');
+  slider('rng-textscale', 'textScale', '%');
+  slider('rng-brightness', 'chatBrightness', '%');
 
   for (const btn of document.querySelectorAll('#seg-shape button')) {
     btn.addEventListener('click', async () => {
@@ -1264,7 +1333,7 @@ function buildAppearance() {
   }
 
   document.getElementById('btn-reset-look').addEventListener('click', async () => {
-    await window.bubbly.saveSettings({ ...APPEARANCE_DEFAULTS });
+    await window.bubbly.saveSettings({ ...APPEARANCE_DEFAULTS, customColors: settings.customColors });   // keep your custom palette for later
     syncSettingsView();
     toast('Appearance reset');
   });
@@ -1428,6 +1497,8 @@ function buildSettingsView() {
 
   document.getElementById('tgl-autofit').addEventListener('click', () =>
     window.bubbly.saveSettings({ autoFit: settings.autoFit === false }));
+  document.getElementById('tgl-keepsignedin').addEventListener('click', () =>
+    window.bubbly.saveSettings({ keepSignedIn: settings.keepSignedIn === false }));
 
   document.getElementById('tgl-passkey').addEventListener('click', () => {
     const next = !(settings.blockPasskeys !== false);

@@ -12,7 +12,8 @@ An edge-docked, always-on-top messenger hub for Windows. All your chats — Inst
 ![Logos and pinned chats](docs/screenshots/1-overview.png)
 
 - **Edge rail** — a slim, always-on-top dock of service bubbles that hugs its content (no dead zone along the edge). Click a bubble to expand the chat panel; press `Esc` or click elsewhere to collapse it back.
-- **Themes and appearance** — Settings → Appearance: seven themes (Midnight, Graphite, Ocean, Sunset, Forest, Daylight, Paper) or *Match system* to follow Windows light/dark; an accent colour; a corner-roundness slider (square to extra-round); bubble shape (circle, rounded, square); and background opacity. Floating bubbles and the tray icon follow along; *Reset* restores the defaults. The chat sites keep their own look.
+- **Themes and appearance** — Settings → Appearance: seven themes (Midnight, Graphite, Ocean, Sunset, Forest, Daylight, Paper), *Match system* to follow Windows light/dark, or a **Custom** theme with your own background, panel, text, accent and highlight colours. Also: accent colour, **font** (Windows fonts), **text size**, **chat brightness** (dim chat pages at night), corner roundness, bubble shape and background opacity. Floating bubbles and the tray icon follow along; *Reset* restores the defaults. The chat sites keep their own look.
+- **Stays signed in** — logins survive PC restarts, including sites like Messenger that normally sign you out when the browser closes (Settings → System → *Keep me signed in after restarts*).
 - **31 chat services built in** — grouped and searchable in *Add a service*:
   - *Messaging:* WhatsApp, Messenger, Telegram, Discord, Steam Chat, Google Messages, Google Voice, Zalo, WeChat
   - *Social:* Instagram, TikTok, Threads, X Messages, Reddit Chat, LinkedIn, Snapchat, Bluesky Chat, VK Messenger

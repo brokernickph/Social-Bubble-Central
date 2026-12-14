@@ -25,7 +25,7 @@ html, body {
   width: 100%;
   background: transparent;
   overflow: hidden;
-  font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  font-family: var(--font-family, 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif);
   color: var(--text);
   user-select: none;
 }
@@ -171,3 +171,7 @@ body.collapsed #card { display: none; }
 #grip-l { left: 0; top: 46px; bottom: 8px; width: 5px; cursor: ew-resize; }
 #grip-r { right: 0; top: 46px; bottom: 8px; width: 5px; cursor: ew-resize; }
 #grip-b { left: 8px; right: 8px; bottom: 0; height: 5px; cursor: ns-resize; }
+
+/* Appearance: text size for the bubble's header, brightness for the chat page */
+#bar { zoom: var(--text-scale, 1); }
+#host webview { filter: brightness(var(--chat-brightness, 1)); }
