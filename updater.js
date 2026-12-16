@@ -83,6 +83,9 @@ async function download(installer, onProgress) {
   const total = Number(res.headers.get('content-length')) || installer.size || 0;
   const hash = crypto.createHash('sha256');
   const out = fs.createWriteStream(file);
+  // A locked or full disk must fail the update, not crash the app.
+  let writeError = null;
+  out.on('error', (err) => { writeError = err; });
   let received = 0;
   let lastReport = 0;
   const reader = res.body.getReader();
@@ -93,14 +96,23 @@ async function download(installer, onProgress) {
       const chunk = Buffer.from(value);
       hash.update(chunk);
       received += chunk.length;
-      if (!out.write(chunk)) await new Promise((r) => out.once('drain', r));
+      if (writeError) break;
+      if (!out.write(chunk)) {
+        await new Promise((r) => { out.once('drain', r); out.once('error', r); });
+      }
       if (onProgress && (Date.now() - lastReport > 150 || received === total)) {
         lastReport = Date.now();
         onProgress({ received, total });
       }
     }
   } finally {
-    await new Promise((r) => out.end(r));
+    if (!writeError) await new Promise((r) => { out.once('error', r); out.end(r); });
+    else out.destroy();
+  }
+  if (writeError) {
+    try { reader.cancel(); } catch { /* already done */ }
+    try { fs.rmSync(file, { force: true }); } catch { /* locked: leave it */ }
+    throw new Error(`Couldn't save the update (${writeError.code || writeError.message}) — close any open installer and try again`);
   }
   if (installer.size && received !== installer.size) {
     fs.rmSync(file, { force: true });

@@ -19,7 +19,12 @@
   --scrollbar: rgba(255, 255, 255, 0.14);
   --text: #eceaf6;
   --text-dim: #9a97ad;
-  --rail-w: 84px;
+  --rail-w: 84px;          /* set from Settings → Bar (barlayout.js) */
+  --bubble-size: 48px;
+  --chat-size: 38px;
+  --rail-btn: 40px;
+  --bubble-font: 19px;
+  --bar-gap: 10px;
   --radius: 20px;
   --round: 1;              /* corner roundness multiplier (Settings → Appearance) */
   --bubble-radius: 50%;    /* bubble shape: 50% circle, 30% rounded, 16% square */
@@ -119,7 +124,7 @@ body.peeking.has-unread #peek-glow {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: var(--bar-gap);
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: none;
@@ -129,8 +134,8 @@ body.peeking.has-unread #peek-glow {
 
 .bubble {
   position: relative;
-  width: 48px;
-  height: 48px;
+  width: var(--bubble-size);
+  height: var(--bubble-size);
   border-radius: var(--bubble-radius);
   border: none;
   cursor: pointer;
@@ -149,8 +154,8 @@ body.peeking.has-unread #peek-glow {
 .bubble.dragging { opacity: 0.4; }
 
 .bubble img {
-  width: 28px;
-  height: 28px;
+  width: calc(var(--bubble-size) * 0.58);
+  height: calc(var(--bubble-size) * 0.58);
   border-radius: 6px;
   pointer-events: none;
 }
@@ -162,7 +167,7 @@ body.peeking.has-unread #peek-glow {
   align-items: center;
   justify-content: center;
   font-weight: 700;
-  font-size: 19px;
+  font-size: var(--bubble-font);
   color: #fff;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
   pointer-events: none;
@@ -176,7 +181,7 @@ body.peeking.has-unread #peek-glow {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: max(4px, calc(var(--bar-gap) - 2px));
 }
 .svc-group.dragging { opacity: 0.4; }
 
@@ -184,15 +189,15 @@ body.peeking.has-unread #peek-glow {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: max(4px, calc(var(--bar-gap) - 2px));
   padding: 8px 0;
-  width: 52px;
+  width: calc(var(--bubble-size) + 4px);
   border-radius: calc(26px * var(--round));
   background: var(--bg-soft);
   border: 1px solid var(--stroke);
 }
-.bubble.chat { width: 38px; height: 38px; }
-.bubble.chat .monogram { font-size: 13px; text-shadow: none; }
+.bubble.chat { width: var(--chat-size); height: var(--chat-size); }
+.bubble.chat .monogram { font-size: calc(var(--chat-size) * 0.34); text-shadow: none; }
 .bubble.chat .detach-dot { width: 15px; height: 15px; top: -3px; right: -3px; bottom: auto; }
 .bubble.chat .detach-dot svg { width: 8px; height: 8px; }
 
@@ -235,7 +240,7 @@ body.peeking.has-unread #peek-glow {
   flex-direction: row;
   padding: 0 8px;
   width: auto;
-  height: 52px;
+  height: calc(var(--bubble-size) + 4px);
 }
 #app.horizontal #rail-footer {
   flex-direction: row;
@@ -316,8 +321,8 @@ body.peeking.has-unread #peek-glow {
 }
 
 .rail-btn {
-  width: 40px;
-  height: 40px;
+  width: var(--rail-btn);
+  height: var(--rail-btn);
   border-radius: var(--bubble-radius);
   border: none;
   cursor: pointer;
@@ -978,3 +983,28 @@ button.primary.big { padding: 13px 34px; font-size: 15px; border-radius: calc(14
   font-size: 12.5px;
 }
 .select option { background: var(--surface); color: var(--text); }
+
+/* ---- Settings → Bar: what the edge bar shows ---- */
+#app.bar-clear #rail-inner { background: transparent; border-color: transparent; box-shadow: none; }
+#app.bar-clear .bubble { box-shadow: 0 4px 14px var(--shadow); }
+#app.bar-clear .bubble.active { box-shadow: 0 0 0 2px var(--accent), 0 4px 14px color-mix(in srgb, var(--accent) 40%, transparent); }
+#app.bar-clear #rail-footer { border-color: transparent; }
+#app.no-grip #rail-grip,
+#app.no-add #rail-add,
+#app.no-ghost #rail-ghost,
+#app.no-settings #rail-settings,
+#app.no-acct-tags .bubble .acct-tag { display: none; }
+#app.no-footer #rail-footer { display: none; }
+#app.no-peek-glow #peek-glow { display: none !important; }
+/* unread as a plain dot, or not at all (the tray and glow still count) */
+#app.badges-dot .bubble.svc .badge { min-width: 12px; width: 12px; height: 12px; padding: 0; font-size: 0; }
+#app.badges-hidden .bubble.svc .badge { display: none; }
+
+/* Bar settings: checklist of rail items + per-service bar visibility */
+.check-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin: 4px 0 10px; }
+.check-grid label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text); cursor: pointer; }
+.check-grid input { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; }
+.icon-btn.off { opacity: 0.35; }
+.svc-row.off-bar .svc-name { opacity: 0.55; }
+#app.bar-clear .rail-btn { background: var(--bg); box-shadow: 0 3px 10px var(--shadow); }
+#app.bar-clear .chat-group { background: color-mix(in srgb, var(--bg) 80%, transparent); }

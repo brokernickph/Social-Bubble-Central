@@ -5,7 +5,8 @@
           CATALOG_GROUPS, serverServiceUrl, svcLabel, accountsOf, nextAccountLabel, accountTag,
           serviceLayout, mobileUserAgent, fitToWidth, watchFit,
           THEMES, ACCENTS, SYSTEM_THEME, BUBBLE_SHAPES, APPEARANCE_DEFAULTS, resolveTheme, applyTheme,
-          onSystemThemeChange, normalizeAppearance, FONTS, CUSTOM_DEFAULTS, customTheme, contrastRatio */
+          onSystemThemeChange, normalizeAppearance, FONTS, CUSTOM_DEFAULTS, customTheme, contrastRatio,
+          normalizeBar, barVars, barServices, BAR_DEFAULTS */
 
 // ---------------------------------------------------------------------------
 // State
@@ -49,7 +50,8 @@ const ICONS = {
   bell: 'M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z',
   close: 'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z',
   detach: 'M21 3H3c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H3V7h18v12zm-2-2h-6v-4h6v4z',
-  pin: 'M16 9V4h1a1 1 0 0 0 0-2H7a1 1 0 0 0 0 2h1v5a3 3 0 0 1-3 3v2h5.97v7l1 1 1-1v-7H19v-2a3 3 0 0 1-3-3z'
+  pin: 'M16 9V4h1a1 1 0 0 0 0-2H7a1 1 0 0 0 0 2h1v5a3 3 0 0 1-3 3v2h5.97v7l1 1 1-1v-7H19v-2a3 3 0 0 1-3-3z',
+  eye: 'M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'
 };
 
 function svg(name) {
@@ -401,7 +403,9 @@ function updateBadge(id) {
   if (!b) return;
   const n = unread.get(id) || 0;
   b.hidden = n <= 0;
-  b.textContent = n > 99 ? '99+' : String(n);
+  const dot = normalizeBar(settings.bar).badges === 'dot';
+  b.textContent = dot ? '' : (n > 99 ? '99+' : String(n));
+  b.title = dot && n > 0 ? `${n} unread` : '';
 }
 
 // ---------------------------------------------------------------------------
@@ -431,14 +435,15 @@ function dropPointOutside(e) {
 function renderBubbles() {
   bubblesEl.innerHTML = '';
   const horizontal = settings.orientation === 'horizontal';
-  for (const svc of settings.services) {
+  const bar = normalizeBar(settings.bar);
+  for (const svc of barServices(settings.services)) {
     const group = document.createElement('div');
     group.className = 'svc-group';
     group.dataset.id = svc.id;
     group.appendChild(serviceBubble(svc));
 
     const chats = svc.chats || [];
-    if (chats.length && !svc.chatsHidden) {
+    if (chats.length && !svc.chatsHidden && bar.show.chats) {
       const box = document.createElement('div');
       box.className = 'chat-group';
       for (const chat of chats) box.appendChild(chatBubble(svc, chat));
@@ -556,8 +561,11 @@ function chatBubble(svc, chat) {
 }
 
 function persistBubbleOrder() {
-  const order = [...bubblesEl.querySelectorAll('.svc-group')].map((el) => el.dataset.id);
-  settings.services.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  // Reorder the services on the bar; ones hidden from it keep their places.
+  const order = [...bubblesEl.querySelectorAll('.svc-group')].map((el) => getSvc(el.dataset.id)).filter(Boolean);
+  if (order.length !== barServices(settings.services).length) return;
+  let i = 0;
+  settings.services = settings.services.map((s) => (s.hideFromBar ? s : order[i++]));
   window.bubbly.saveSettings({ services: settings.services });
 }
 
@@ -1050,6 +1058,7 @@ function buildAddView() {
 // ---------------------------------------------------------------------------
 function syncSettingsView() {
   renderUpdates();
+  syncBarSettings();
   document.getElementById('app-version').textContent = settings.appVersion ? 'v' + settings.appVersion : '';
   const themeId = settings.theme || 'midnight';
   for (const card of document.querySelectorAll('#theme-grid .theme-card')) {
@@ -1131,8 +1140,29 @@ function renderSettingsServices() {
     row.appendChild(iconNode(svc, 'dot'));
     const name = document.createElement('span');
     name.className = 'svc-name';
-    name.textContent = svcLabel(svc);
+    name.textContent = svcLabel(svc) + (svc.hideFromBar ? ' (not on the bar)' : '');
+    name.title = `Open ${svcLabel(svc)}`;
+    name.style.cursor = 'pointer';
+    name.addEventListener('click', () => openService(svc.id));
+    row.classList.toggle('off-bar', !!svc.hideFromBar);
     row.appendChild(name);
+
+    const eye = document.createElement('button');
+    eye.className = 'icon-btn' + (svc.hideFromBar ? ' off' : '');
+    eye.title = svc.hideFromBar ? 'Show on the bar' : 'Hide from the bar (keeps counting unreads)';
+    eye.setAttribute('aria-pressed', String(!svc.hideFromBar));
+    eye.innerHTML = svg('eye');
+    eye.addEventListener('click', async () => {
+      svc.hideFromBar = !svc.hideFromBar;
+      if (!svc.hideFromBar) delete svc.hideFromBar;
+      await window.bubbly.saveSettings({ services: settings.services });
+      renderBubbles();
+      renderSettingsServices();
+      toast(svc.hideFromBar
+        ? `${svcLabel(svc)} is off the bar — open it from Settings → Services`
+        : `${svcLabel(svc)} is back on the bar`);
+    });
+    row.appendChild(eye);
 
     const mute = document.createElement('button');
     mute.className = 'icon-btn';
@@ -1413,6 +1443,13 @@ function buildUpdates() {
     if (quiet && info && info.available) toast(`Version ${info.latest} is available — update it in Settings`);
   });
 
+  window.bubbly.onShowSettings(async (section) => {
+    await openPanelView('settings');
+    syncSettingsView();
+    const el = section && document.getElementById('group-' + section);
+    if (el) el.scrollIntoView({ block: 'start' });
+  });
+
   window.bubbly.onShowUpdates(async (info) => {
     if (info) updateInfo = info;
     await openPanelView('settings');
@@ -1424,9 +1461,53 @@ function buildUpdates() {
     window.bubbly.saveSettings({ autoUpdateCheck: settings.autoUpdateCheck === false }));
 }
 
+// ---- Settings → Bar ----
+function saveBar(patch) {
+  const bar = normalizeBar(settings.bar);
+  return window.bubbly.saveSettings({ bar: normalizeBar({ ...bar, ...patch, show: { ...bar.show, ...(patch.show || {}) } }) });
+}
+
+function buildBarSettings() {
+  const segs = { 'seg-barsize': 'size', 'seg-barspacing': 'spacing', 'seg-barstyle': 'style', 'seg-badges': 'badges', 'seg-peek': 'peek' };
+  for (const [id, key] of Object.entries(segs)) {
+    for (const btn of document.querySelectorAll(`#${id} button`)) {
+      btn.addEventListener('click', () => saveBar({ [key]: btn.dataset.v }));
+    }
+  }
+  for (const box of document.querySelectorAll('#bar-items input[type=checkbox]')) {
+    box.addEventListener('change', () => {
+      saveBar({ show: { [box.dataset.item]: box.checked } });
+      if (box.dataset.item === 'settings' && !box.checked) {
+        toast('Settings is still in the tray menu, and in the panel header (⚙) when the panel is open');
+      }
+    });
+  }
+  document.getElementById('tgl-peekglow').addEventListener('click', () =>
+    saveBar({ peekGlow: !normalizeBar(settings.bar).peekGlow }));
+  document.getElementById('btn-bar-center').addEventListener('click', async () => {
+    await window.bubbly.saveSettings({ railY: null, railCX: null });
+    toast('The bar is back in the middle of its edge');
+  });
+  document.getElementById('btn-bar-reset').addEventListener('click', async () => {
+    await window.bubbly.saveSettings({ bar: normalizeBar(BAR_DEFAULTS) });
+    toast('Bar reset');
+  });
+}
+
+function syncBarSettings() {
+  const bar = normalizeBar(settings.bar);
+  const segs = { 'seg-barsize': bar.size, 'seg-barspacing': bar.spacing, 'seg-barstyle': bar.style, 'seg-badges': bar.badges, 'seg-peek': bar.peek };
+  for (const [id, v] of Object.entries(segs)) {
+    for (const btn of document.querySelectorAll(`#${id} button`)) btn.classList.toggle('on', btn.dataset.v === v);
+  }
+  for (const box of document.querySelectorAll('#bar-items input[type=checkbox]')) box.checked = bar.show[box.dataset.item];
+  document.getElementById('tgl-peekglow').classList.toggle('on', bar.peekGlow);
+}
+
 function buildSettingsView() {
   buildAppearance();
   buildUpdates();
+  buildBarSettings();
   for (const btn of document.querySelectorAll('#seg-orient button')) {
     btn.addEventListener('click', async () => {
       const orientation = btn.dataset.orient;
@@ -1519,7 +1600,25 @@ function applyChrome() {
   appEl.classList.toggle('vertical', !horizontal);
   for (const e of ['left', 'right', 'top', 'bottom']) appEl.classList.toggle('edge-' + e, settings.edge === e);
   appEl.style.setProperty('--panel-w', settings.panelWidth + 'px');
-  if (wasHorizontal !== horizontal && settings.services) renderBubbles();
+
+  // Settings → Bar
+  const bar = normalizeBar(settings.bar);
+  for (const [k, v] of Object.entries(barVars(bar))) appEl.style.setProperty(k, v);
+  const show = bar.show;
+  appEl.classList.toggle('bar-clear', bar.style === 'clear');
+  appEl.classList.toggle('no-grip', !show.grip);
+  appEl.classList.toggle('no-add', !show.add);
+  appEl.classList.toggle('no-ghost', !show.ghost);
+  appEl.classList.toggle('no-settings', !show.settings);
+  appEl.classList.toggle('no-footer', !show.add && !show.ghost && !show.settings);
+  appEl.classList.toggle('no-acct-tags', !show.accountTags);
+  appEl.classList.toggle('no-peek-glow', !bar.peekGlow);
+  for (const v of ['dot', 'hidden']) appEl.classList.toggle('badges-' + v, bar.badges === v);
+  const barKey = JSON.stringify([bar.show.chats, bar.badges]);
+  const barChanged = appEl.dataset.barKey !== barKey;
+  appEl.dataset.barKey = barKey;
+
+  if ((wasHorizontal !== horizontal || barChanged) && settings.services) renderBubbles();
   document.getElementById('rail-ghost').classList.toggle('on', settings.ghostMode);
   for (const el of document.querySelectorAll('.hotkey-label')) el.textContent = displayAccelerator(settings.hotkey);
 }
@@ -1573,6 +1672,34 @@ function wireChrome() {
       : 'Ghost mode off');
   });
   document.getElementById('empty-add').addEventListener('click', () => openPanelView('add'));
+
+  // Right-click an empty part of the bar: quick bar options (handy once its
+  // own buttons are hidden).
+  document.getElementById('rail-inner').addEventListener('contextmenu', async (e) => {
+    if (e.target.closest('.bubble')) return;          // bubbles have their own menus
+    e.preventDefault();
+    const bar = normalizeBar(settings.bar);
+    const sizes = ['small', 'medium', 'large', 'xl'];
+    const i = sizes.indexOf(bar.size);
+    const action = await window.bubbly.popupMenu([
+      { label: 'Customize bar…', value: 'bar' },
+      ...(i < sizes.length - 1 ? [{ label: 'Bigger bubbles', value: 'bigger' }] : []),
+      ...(i > 0 ? [{ label: 'Smaller bubbles', value: 'smaller' }] : []),
+      { label: bar.show.chats ? 'Hide pinned chats' : 'Show pinned chats', value: 'chats' },
+      { type: 'separator' },
+      { label: 'Add a service…', value: 'add' },
+      { label: 'Settings…', value: 'settings' }
+    ]);
+    if (action === 'bigger') saveBar({ size: sizes[i + 1] });
+    else if (action === 'smaller') saveBar({ size: sizes[i - 1] });
+    else if (action === 'chats') saveBar({ show: { chats: !bar.show.chats } });
+    else if (action === 'add') openPanelView('add');
+    else if (action === 'settings' || action === 'bar') {
+      await openPanelView('settings');
+      syncSettingsView();
+      if (action === 'bar') document.getElementById('group-bar').scrollIntoView({ block: 'start' });
+    }
+  });
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && dialogOpen) return;   // the name dialog handles its own Esc

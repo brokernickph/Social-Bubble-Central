@@ -5,11 +5,14 @@ const path = require('path');
 const fs = require('fs');
 const { displayAccelerator, isValidAccelerator } = require('./renderer/hotkey.js');
 const { normalizeAppearance } = require('./renderer/themes.js');
+const { normalizeBar, barThickness, peekPx } = require('./renderer/barlayout.js');
 const updater = require('./updater.js');
 
-const RAIL_W = 84;
 const V_MARGIN = 10;
-const PEEK_PX = 12;   // sliver left visible when slid into the edge
+// Bar thickness and the sliver left showing when tucked away both follow
+// Settings → Bar (see renderer/barlayout.js).
+const railW = () => barThickness(settings.bar);
+const peekW = () => peekPx(settings.bar);
 
 // Strip Electron/app tokens from the UA so web logins (Google, Instagram, WhatsApp) don't reject us.
 app.userAgentFallback = app.userAgentFallback
@@ -53,7 +56,8 @@ const DEFAULTS = {
   onboarded: false,
   services: [],               // { id, type, name, url, color, muted, zoom, chats: [{ id, name, url }], chatsHidden }
   floating: [],               // service ids popped out as floating bubbles (restored on launch)
-  bubblePos: {}               // service id -> { x, y } last position of its floating bubble
+  bubblePos: {},              // service id -> { x, y } last position of its floating bubble
+  bar: null                   // Settings → Bar: size, spacing, what's shown (renderer/barlayout.js)
 };
 
 const settingsPath = path.join(app.getPath('userData'), 'settings.json');
@@ -114,6 +118,7 @@ function loadSettings() {
 
 // Keep edge consistent with the orientation (vertical → left/right, horizontal → top/bottom).
 function normalizeLayout(s) {
+  s.bar = normalizeBar(s.bar);
   const horizontal = s.orientation === 'horizontal';
   if (horizontal && !['top', 'bottom'].includes(s.edge)) s.edge = 'bottom';
   if (!horizontal && !['left', 'right'].includes(s.edge)) s.edge = 'right';
@@ -159,7 +164,7 @@ let win = null;
 let tray = null;
 let expanded = false;
 let mode = 'out';
-let railSize = { w: RAIL_W, h: 320 }; // reported by the renderer
+let railSize = { w: 84, h: 320 };     // reported by the renderer
 let lastUnread = 0;
 let hotkeyOk = true;                  // false when another app owns the shortcut
 let quitting = false;
@@ -194,22 +199,22 @@ function railLeft(wa, railW) {
 // bar and below a top bar, centred on the bar where the screen allows.
 function targetBoundsHorizontal(wa, m) {
   const top = settings.edge === 'top';
-  const railW = Math.min(railSize.w, wa.width - 2 * V_MARGIN);
+  const barLen = Math.min(railSize.w, wa.width - 2 * V_MARGIN);
 
   if (expanded) {
     const panelW = clamp(settings.panelWidth, 320, wa.width - 2 * V_MARGIN);
-    const w = Math.max(panelW, railW);
-    const h = clamp(RAIL_W + settings.panelHeight, RAIL_W + 320, wa.height - V_MARGIN);
-    const centerX = railLeft(wa, railW) + railW / 2;
+    const w = Math.max(panelW, barLen);
+    const h = clamp(railW() + settings.panelHeight, railW() + 320, wa.height - V_MARGIN);
+    const centerX = railLeft(wa, barLen) + barLen / 2;
     const x = clamp(Math.round(centerX - w / 2), wa.x + V_MARGIN, wa.x + wa.width - w - V_MARGIN);
     const y = top ? wa.y : wa.y + wa.height - h;
     return { x, y, width: w, height: h };
   }
 
-  const x = railLeft(wa, railW);
-  let y = top ? wa.y : wa.y + wa.height - RAIL_W;
-  if (m === 'peek') y = top ? wa.y - (RAIL_W - PEEK_PX) : wa.y + wa.height - PEEK_PX;
-  return { x, y, width: railW, height: RAIL_W };
+  const x = railLeft(wa, barLen);
+  let y = top ? wa.y : wa.y + wa.height - railW();
+  if (m === 'peek') y = top ? wa.y - (railW() - peekW()) : wa.y + wa.height - peekW();
+  return { x, y, width: barLen, height: railW() };
 }
 
 function targetBounds(modeOverride) {
@@ -219,7 +224,7 @@ function targetBounds(modeOverride) {
 
   if (expanded) {
     const h = clamp(settings.panelHeight, 480, wa.height - 2 * V_MARGIN);
-    const w = clamp(RAIL_W + settings.panelWidth, RAIL_W + 320, wa.width - V_MARGIN);
+    const w = clamp(railW() + settings.panelWidth, railW() + 320, wa.width - V_MARGIN);
     const railH = Math.min(railSize.h, h);
     const centerY = railTop(wa, railH) + railH / 2;
     const y = clamp(Math.round(centerY - h / 2), wa.y + V_MARGIN, wa.y + wa.height - h - V_MARGIN);
@@ -229,13 +234,13 @@ function targetBounds(modeOverride) {
 
   const h = Math.min(railSize.h, wa.height - 2 * V_MARGIN);
   const y = railTop(wa, h);
-  let x = settings.edge === 'left' ? wa.x : wa.x + wa.width - RAIL_W;
+  let x = settings.edge === 'left' ? wa.x : wa.x + wa.width - railW();
   if (m === 'peek') {
     x = settings.edge === 'left'
-      ? wa.x - (RAIL_W - PEEK_PX)
-      : wa.x + wa.width - PEEK_PX;
+      ? wa.x - (railW() - peekW())
+      : wa.x + wa.width - peekW();
   }
-  return { x, y, width: RAIL_W, height: h };
+  return { x, y, width: railW(), height: h };
 }
 
 // Positions we moved the window to ourselves. On Linux/X11 the 'move' event for
@@ -334,7 +339,7 @@ function snapAfterDrag() {
 function createWindow() {
   win = new BrowserWindow({
     icon: APP_ICON,
-    width: RAIL_W,
+    width: railW(),
     height: 320,
     frame: false,
     transparent: true,
@@ -413,6 +418,8 @@ function updateTray() {
     : `Social Bubble Central — click to show/hide${hk ? ` (${hk})` : ''}`);
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: hk ? `Show / Hide\t${hk}` : 'Show / Hide', click: toggleVisibility },
+    { label: 'Settings…', click: () => showSettings() },
+    { label: 'Customize bar…', click: () => showSettings('bar') },
     { type: 'separator' },
     {
       label: 'Ghost mode',
@@ -666,7 +673,8 @@ function applySettings(patch) {
     prev.railCX !== settings.railCX ||
     prev.panelWidth !== settings.panelWidth ||
     prev.panelHeight !== settings.panelHeight ||
-    prev.railY !== settings.railY;
+    prev.railY !== settings.railY ||
+    JSON.stringify(prev.bar) !== JSON.stringify(settings.bar);   // bubble size / peek sliver
   if (geometryChanged) animateTo(targetBounds(), 200);
 
   if (prev.launchAtStartup !== settings.launchAtStartup) {
@@ -690,6 +698,14 @@ ipcMain.handle('settings:get', () => publicSettings());
 // ---- Updates (see updater.js) ----
 let updateInfo = null;
 let updating = false;
+
+// Open Settings (optionally scrolled to one section, e.g. 'bar') — used by the
+// tray, since the rail's own Settings button can be hidden.
+function showSettings(section) {
+  if (!win) return;
+  if (!win.isVisible() || mode === 'peek') reveal('manual');
+  win.webContents.send('bubbly:show-settings', section || null);
+}
 
 function showUpdates() {
   if (!win) return;
@@ -733,6 +749,7 @@ ipcMain.handle('panel:set-expanded', (e, value) => {
   expanded = !!value;
   mode = 'out';
   win.webContents.send('bubbly:mode', mode);
+  clearInterval(animTimer);       // a slide still running toward the old size would undo this
   setBoundsQuiet(targetBounds()); // instant — the panel itself animates in CSS
 });
 
@@ -962,7 +979,40 @@ function flushLogins() {
 
 // Sign-in pop-ups that must stay inside Social Bubble Central (sharing the service's session)
 // so the login completes; any other link opens in the default browser.
-const AUTH_HINTS = /accounts\.google|appleid\.apple|login\.live|login\.microsoft|facebook\.com\/(login|dialog|oauth)|idbroker\.webex|id\.vk\.com|oauth\.vk\.com|zoom\.us\/(signin|google_oauth|facebook_oauth|saml)|oauth|signin|sign-in|auth|sso/i;
+// Known identity hosts, or a whole "auth"-style word as a host label or path
+// segment (so /author/… or espresso.com don't count as sign-in pages).
+const AUTH_HINTS = /accounts\.google|appleid\.apple|login\.live|login\.microsoft|facebook\.com\/(login|dialog|oauth)|idbroker\.webex|id\.vk\.com|oauth\.vk\.com|zoom\.us\/(signin|google_oauth|facebook_oauth|saml)/i;
+const AUTH_WORD = /^(oauth2?|auth|authorize|sso|saml|signin|sign-in|login|openid)$/i;
+function isAuthUrl(url) {
+  if (AUTH_HINTS.test(url)) return true;
+  let u;
+  try { u = new URL(url); } catch { return false; }
+  if (!/^https?:$/.test(u.protocol)) return false;
+  const parts = [...u.hostname.split('.'), ...u.pathname.split('/')].filter(Boolean);
+  return parts.some((p) => AUTH_WORD.test(p));
+}
+
+// Sign-in pop-ups we let open share the chat's session; they get the same
+// window-open and navigation guards as the chat that opened them.
+function guardWindowOpen(contents) {
+  contents.setWindowOpenHandler(({ url }) => {
+    if (isAuthUrl(url)) {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          width: 520,
+          height: 680,
+          autoHideMenuBar: true,
+          alwaysOnTop: true
+        }
+      };
+    }
+    if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  contents.on('did-create-window', (child) => guardWindowOpen(child.webContents));
+  contents.on('will-navigate', (e, url) => { if (!/^https?:\/\//i.test(url)) e.preventDefault(); });
+}
 
 app.on('web-contents-created', (event, contents) => {
   // Our own windows host <webview>s: make sure every one is locked down, no matter
@@ -991,21 +1041,7 @@ app.on('web-contents-created', (event, contents) => {
     if (host && !host.isDestroyed()) host.send('bubbly:zoom-key', input.key);
   });
 
-  contents.setWindowOpenHandler(({ url }) => {
-    if (AUTH_HINTS.test(url)) {
-      return {
-        action: 'allow',
-        overrideBrowserWindowOptions: {
-          width: 520,
-          height: 680,
-          autoHideMenuBar: true,
-          alwaysOnTop: true
-        }
-      };
-    }
-    if (/^https?:\/\//i.test(url)) shell.openExternal(url);
-    return { action: 'deny' };
-  });
+  guardWindowOpen(contents);
 
   // One handler per session (each service has its own persist:<id> partition).
   if (!hardenedSessions.has(contents.session)) {

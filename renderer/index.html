@@ -211,6 +211,90 @@
                  floating bubble. Close the floating bubble to put it back.</p>
             </div>
 
+            <div class="group" id="group-bar">
+              <h3>Bar</h3>
+              <p class="hint">Choose what the bar on the screen edge shows, and how big it is.</p>
+              <div class="row">
+                <label>Bubble size</label>
+                <div class="segmented" id="seg-barsize">
+                  <button data-v="small">Small</button>
+                  <button data-v="medium">Medium</button>
+                  <button data-v="large">Large</button>
+                  <button data-v="xl" title="Extra large">XL</button>
+                </div>
+              </div>
+              <div class="row">
+                <label>Spacing</label>
+                <div class="segmented" id="seg-barspacing">
+                  <button data-v="compact">Compact</button>
+                  <button data-v="normal">Normal</button>
+                  <button data-v="roomy">Roomy</button>
+                </div>
+              </div>
+              <div class="row">
+                <label>Background
+                  <small>A pill behind the bubbles, or clear so they float on your desktop</small>
+                </label>
+                <div class="segmented" id="seg-barstyle">
+                  <button data-v="pill">Pill</button>
+                  <button data-v="clear">Clear</button>
+                </div>
+              </div>
+              <div class="row">
+                <label>Unread badges
+                  <small>The tray icon and the edge glow still count unreads when badges are off</small>
+                </label>
+                <div class="segmented" id="seg-badges">
+                  <button data-v="number">Number</button>
+                  <button data-v="dot">Dot</button>
+                  <button data-v="hidden">Off</button>
+                </div>
+              </div>
+              <div class="row column-row">
+                <label>Show on the bar
+                  <small>Settings is always in the tray menu and the panel header, even with its button hidden</small>
+                </label>
+              </div>
+              <div class="check-grid" id="bar-items">
+                <label><input type="checkbox" data-item="grip" /> Drag handle</label>
+                <label><input type="checkbox" data-item="chats" /> Pinned chats</label>
+                <label><input type="checkbox" data-item="accountTags" /> Account letters</label>
+                <label><input type="checkbox" data-item="add" /> Add button (+)</label>
+                <label><input type="checkbox" data-item="ghost" /> Ghost button</label>
+                <label><input type="checkbox" data-item="settings" /> Settings button</label>
+              </div>
+              <div class="row">
+                <label>When tucked away
+                  <small>How much of the bar stays showing at the edge</small>
+                </label>
+                <div class="segmented" id="seg-peek">
+                  <button data-v="thin">Thin</button>
+                  <button data-v="normal">Normal</button>
+                  <button data-v="wide">Wide</button>
+                </div>
+              </div>
+              <div class="row toggle-row">
+                <label>Glow on the edge
+                  <small>A coloured strip on the tucked-away bar; it turns red for unread messages</small>
+                </label>
+                <button class="toggle" id="tgl-peekglow"></button>
+              </div>
+              <div class="row">
+                <label>Position along the edge
+                  <small>Drag the bar to move it, or put it back in the middle</small>
+                </label>
+                <button class="ghost-btn" id="btn-bar-center">Centre it</button>
+              </div>
+              <div class="row">
+                <label>Reset bar
+                  <small>Medium bubbles, normal spacing, everything shown</small>
+                </label>
+                <button class="ghost-btn" id="btn-bar-reset">Reset</button>
+              </div>
+              <p class="hint">To keep a service off the bar, use its eye button under Services below.
+                 It still counts unreads, and you can open it from there.</p>
+            </div>
+
             <div class="group">
               <h3>Quiet behavior</h3>
               <div class="row">
@@ -319,6 +403,7 @@
 
   <script src="catalog.js"></script>
   <script src="themes.js"></script>
+  <script src="barlayout.js"></script>
   <script src="hotkey.js"></script>
   <script src="logos.js"></script>
   <script src="svc-icon.js"></script>
