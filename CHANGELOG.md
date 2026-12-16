@@ -3,6 +3,38 @@
 All notable changes to Social Bubble Central (originally "Bubbly"). Compared against the original release
 (`0d68022`, "Initial commit: Social Bubble Central, an edge-docked floating messenger hub").
 
+## [1.4.0] — 2026-12-16
+
+- **Customize the bar on the screen edge** (new Settings → Bar, also in the
+  tray menu as *Customize bar…*):
+  - **Bubble size**: Small, Medium, Large or XL. The bar grows or shrinks to fit.
+  - **Spacing** between bubbles: Compact, Normal or Roomy.
+  - **Background**: the usual pill, or Clear so the bubbles float on your desktop.
+  - **Unread badges**: a number, a plain dot, or off (the tray icon and edge
+    glow still count unreads).
+  - **Show or hide** the drag handle, pinned chats, account letters, and the
+    Add, Ghost and Settings buttons.
+  - **When tucked away**: how much of the bar stays showing (Thin, Normal,
+    Wide), and whether the edge glow shows.
+  - **Centre it**: put the bar back in the middle of its edge.
+  - **Reset bar** to the defaults.
+- **Keep a service off the bar**: the new eye button in Settings → Services.
+  It still loads, counts unreads and shows notifications; click its name in
+  that list to open it.
+- **Right-click an empty part of the bar** for quick options: Customize bar,
+  Bigger/Smaller bubbles, Hide/Show pinned chats, Add a service, Settings.
+- **Settings… in the tray menu**, so Settings is always reachable, even with
+  the bar's own button hidden.
+- **Fix: ordinary links no longer open in a sign-in window.** Any link whose
+  address contained "auth", "sso" or "signin" (e.g. `/author/…`) opened in an
+  always-on-top app window instead of your browser.
+- **Fix: sign-in pop-up windows are locked down** like the chats that open
+  them: links they open go to your browser, and they can only load web pages.
+- **Fix: an update download that can't be saved** (for example, while an older
+  installer is still open) now shows a message instead of closing the app.
+- **Fix: the panel could snap shut right after opening** if it opened while
+  the bar was still resizing.
+
 ## [1.3.0] — 2026-12-14
 
 - **Stay signed in after restarting your PC.** Some sites, Messenger among them,

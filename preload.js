@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld('bubbly', {
   onUpdateInfo: (cb) => ipcRenderer.on('bubbly:update-info', (e, d) => cb(d)),
   onUpdateProgress: (cb) => ipcRenderer.on('bubbly:update-progress', (e, p) => cb(p)),
   onShowUpdates: (cb) => ipcRenderer.on('bubbly:show-updates', (e, info) => cb(info)),
+  onShowSettings: (cb) => ipcRenderer.on('bubbly:show-settings', (e, section) => cb(section)),
   clearSession: (id) => ipcRenderer.invoke('service:clear-session', id),
 
   onRevealed: (cb) => ipcRenderer.on('bubbly:revealed', (e, data) => cb(data)),
