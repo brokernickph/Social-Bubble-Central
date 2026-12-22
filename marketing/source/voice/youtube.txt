@@ -1,0 +1,10 @@
+If your chats live in ten different browser tabs, this is for you.
+This is Social Bubble Central. It's a Windows app that puts all your chats on one small bar, at the edge of your screen.
+Each bubble is a chat service. Click one, and it slides open. Click it again, and it's gone.
+Thirty-one services are built in, from WhatsApp and Messenger to Discord, Telegram and Slack. If yours is missing, you can add any chat website yourself.
+Got two accounts? Add the same service twice. Your work and personal accounts sit side by side, each with its own login.
+Pin the people you talk to most, and they get their own bubbles.
+Want to keep working? Drag a chat off the bar, and it floats on your desktop.
+Then make it yours. Pick from seven themes, or choose your own colours. Change the size of the bubbles, or move the whole bar to the bottom of your screen.
+Getting started is quick. Run the setup file, press plus, pick your chats, and sign in like you always do.
+Social Bubble Central. All your chats, on one quiet bar.

@@ -1,0 +1,42 @@
+@font-face{font-family:Gabarito;src:url(fonts/gabarito-latin-wght-normal.woff2);font-weight:400 900}
+@font-face{font-family:Figtree;src:url(fonts/figtree-latin-wght-normal.woff2);font-weight:300 900}
+*{box-sizing:border-box;margin:0}
+body{position:relative;overflow:hidden;color:#1B1030;font:500 34px/1.36 Figtree}
+h1,h2{font-family:Gabarito;font-weight:800;letter-spacing:-.025em;line-height:.95;text-wrap:balance}
+h1,body>p,.shot,.brand,.crop,.tag,.link,.files,.order,.cheat,.ring{position:absolute}
+b{font-weight:750}
+.shot,.fan img{filter:drop-shadow(0 14px 26px rgba(27,16,48,.28))}
+.crop{background-color:#14151f;box-shadow:0 18px 44px rgba(27,16,48,.28)}
+.brand{display:flex;align-items:center;gap:14px;font:750 30px/1.05 Gabarito}.brand img{width:64px}
+.bub{display:grid;place-items:center;border-radius:50%;font-family:Figtree;font-weight:750}.bub svg{width:56%}
+.grid31{position:absolute;left:60px;right:60px;top:318px;display:grid;grid-template-columns:repeat(8,118px);justify-content:space-between;row-gap:26px}
+.grid31 div{display:grid;justify-items:center;align-content:start;gap:10px;font:600 21px/1.1 Figtree;text-align:center;min-height:152px}
+.tag{background:#1B1030;color:#fff;font:650 30px/1 Figtree;padding:18px 24px;border-radius:30px 30px 6px 30px}
+.link{background:#fff;color:#1B1030;font-weight:750;padding:24px 30px;border-radius:20px;white-space:nowrap;letter-spacing:-.01em}
+.tabs{position:absolute;left:90px;top:430px;width:760px}
+.tabs i{position:absolute;width:400px;height:84px;background:#fff;border-radius:18px 18px 0 0;display:flex;align-items:center;gap:16px;padding:0 24px;font:600 30px Figtree;box-shadow:0 10px 24px rgba(27,16,48,.2)}
+.tabs b{width:30px;height:30px;border-radius:8px;background:#CFC8DD}.tabs u{margin-left:auto;text-decoration:none;color:#8C8599;font-size:36px}
+.doc{position:absolute;left:0;top:560px;width:1080px;height:560px;background:#fff;padding:60px 64px;border-radius:0 28px 0 0;display:flex;flex-direction:column;gap:24px}
+.doc b{width:44%;height:40px;background:#1B1030;border-radius:8px}.doc i{height:16px;background:#DDD7E8;border-radius:8px}.doc em{height:20px}
+.themes{position:absolute;left:0;right:0;bottom:0;top:320px;display:flex}
+.themes div{flex:1;position:relative;overflow:hidden}
+.themes .crop{position:absolute;left:19px;top:92px;background-color:transparent;box-shadow:none;flex:none}
+.themes span{position:absolute;left:0;right:0;top:30px;text-align:center;font:750 27px Figtree}
+.step{position:absolute;left:64px;right:64px;top:64px}
+.num{width:112px;height:112px;border-radius:56px 56px 12px 56px;background:#5B21B6;color:#fff;font:800 66px/112px Gabarito;text-align:center;position:absolute;right:0;top:0}
+.step h2{font-size:104px;margin-bottom:26px;max-width:830px}.step p{font-size:38px;max-width:900px}
+.files{right:64px;display:grid;gap:26px}.files div{padding:40px;border-radius:32px;background:#EFEAF8}.files .on{background:#8BE3AE}
+.files b{display:block;font:800 50px/1.08 Gabarito;letter-spacing:-.02em;margin-bottom:14px}.files span{font-size:33px}
+.order{right:64px;display:grid;gap:26px}.order div{background:#fff;border-radius:32px;padding:34px 40px;font:700 52px/1.2 Gabarito;display:flex;align-items:center;gap:18px}
+.order b{font:600 34px Figtree;width:130px;color:#5B21B6}.order mark{background:#1B1030;color:#fff;padding:8px 24px 12px;border-radius:14px}
+.ring{width:84px;height:84px;border:9px solid #FF3B6B;border-radius:50%}
+.logins{position:absolute;right:64px;display:grid;gap:22px}
+.logins>div{display:flex;align-items:center;background:#fff;border-radius:32px;padding:26px 30px;font-size:33px}
+.logins .bub+.bub{margin-left:-26px;box-shadow:0 0 0 6px #fff}.logins span:last-child{margin-left:28px}.logins b{display:block;font:800 42px/1.1 Gabarito;margin-bottom:4px}
+.logins .bub{flex:none}
+.cheat{right:64px;display:grid;gap:0}
+.cheat>div{display:grid;grid-template-columns:400px 1fr;gap:30px;align-items:center;color:#fff;font-size:33px;padding:28px 0;border-top:2px solid rgba(255,255,255,.28);min-height:146px}
+.keys{display:flex;align-items:center;gap:10px}.keys s{text-decoration:none;font-size:28px}
+kbd{background:#fff;color:#1B1030;font:750 34px Figtree;padding:14px 20px 18px;border-radius:14px;box-shadow:inset 0 -6px 0 #CDB8FF}
+.do{font:750 38px/1.1 Gabarito;color:#FFC94A}
+.fan img{position:absolute;bottom:-60px;width:640px}

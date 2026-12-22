@@ -1,0 +1,103 @@
+1
+00:00:00,294 --> 00:00:02,694
+If your chats live in ten different browser tabs,
+
+2
+00:00:02,714 --> 00:00:03,614
+this is for you.
+
+3
+00:00:04,207 --> 00:00:05,557
+This is Social Bubble Central.
+
+4
+00:00:05,947 --> 00:00:09,107
+It's a Windows app that puts all your chats on one small bar,
+
+5
+00:00:09,127 --> 00:00:10,457
+at the edge of your screen.
+
+6
+00:00:10,841 --> 00:00:12,601
+Each bubble is a chat service.
+
+7
+00:00:12,621 --> 00:00:14,961
+Click one, and it slides open.
+
+8
+00:00:14,981 --> 00:00:16,851
+Click it again, and it's gone.
+
+9
+00:00:17,221 --> 00:00:21,121
+31 services are built in, from WhatsApp and Messenger to Discord,
+
+10
+00:00:21,141 --> 00:00:22,531
+Telegram and Slack.
+
+11
+00:00:22,676 --> 00:00:26,106
+If yours is missing, you can add any chat website yourself.
+
+12
+00:00:26,637 --> 00:00:27,707
+Got two accounts?
+
+13
+00:00:27,997 --> 00:00:29,507
+Add the same service twice.
+
+14
+00:00:29,922 --> 00:00:33,142
+Your work and personal accounts sit side by side,
+
+15
+00:00:33,162 --> 00:00:34,692
+each with its own login.
+
+16
+00:00:35,348 --> 00:00:38,358
+Pin the people you talk to most, and they get their own bubbles.
+
+17
+00:00:39,112 --> 00:00:40,142
+Want to keep working?
+
+18
+00:00:40,532 --> 00:00:43,522
+Drag a chat off the bar, and it floats on your desktop.
+
+19
+00:00:44,126 --> 00:00:45,026
+Then make it yours.
+
+20
+00:00:45,266 --> 00:00:48,016
+Pick from seven themes, or choose your own colours.
+
+21
+00:00:48,666 --> 00:00:52,416
+Change the size of the bubbles, or move the whole bar to the bottom of your screen.
+
+22
+00:00:53,155 --> 00:00:54,445
+Getting started is quick.
+
+23
+00:00:54,560 --> 00:00:57,730
+Run the setup file, press plus, pick your chats,
+
+24
+00:00:57,940 --> 00:00:59,770
+and sign in like you always do.
+
+25
+00:01:00,474 --> 00:01:01,584
+Social Bubble Central.
+
+26
+00:01:01,694 --> 00:01:03,784
+All your chats, on one quiet bar.
