@@ -1,103 +1,103 @@
 1
-00:00:00,294 --> 00:00:02,694
+00:00:00,219 --> 00:00:03,049
 If your chats live in ten different browser tabs,
 
 2
-00:00:02,714 --> 00:00:03,614
+00:00:03,119 --> 00:00:04,049
 this is for you.
 
 3
-00:00:04,207 --> 00:00:05,557
+00:00:04,651 --> 00:00:06,261
 This is Social Bubble Central.
 
 4
-00:00:05,947 --> 00:00:09,107
+00:00:06,571 --> 00:00:09,731
 It's a Windows app that puts all your chats on one small bar,
 
 5
-00:00:09,127 --> 00:00:10,457
+00:00:09,751 --> 00:00:11,221
 at the edge of your screen.
 
 6
-00:00:10,841 --> 00:00:12,601
+00:00:11,747 --> 00:00:13,817
 Each bubble is a chat service.
 
 7
-00:00:12,621 --> 00:00:14,961
+00:00:14,127 --> 00:00:15,837
 Click one, and it slides open.
 
 8
-00:00:14,981 --> 00:00:16,851
+00:00:16,207 --> 00:00:17,677
 Click it again, and it's gone.
 
 9
-00:00:17,221 --> 00:00:21,121
+00:00:18,047 --> 00:00:22,297
 31 services are built in, from WhatsApp and Messenger to Discord,
 
 10
-00:00:21,141 --> 00:00:22,531
+00:00:22,317 --> 00:00:23,547
 Telegram and Slack.
 
 11
-00:00:22,676 --> 00:00:26,106
+00:00:23,737 --> 00:00:27,047
 If yours is missing, you can add any chat website yourself.
 
 12
-00:00:26,637 --> 00:00:27,707
+00:00:27,612 --> 00:00:28,622
 Got two accounts?
 
 13
-00:00:27,997 --> 00:00:29,507
+00:00:28,832 --> 00:00:30,402
 Add the same service twice.
 
 14
-00:00:29,922 --> 00:00:33,142
+00:00:30,597 --> 00:00:33,537
 Your work and personal accounts sit side by side,
 
 15
-00:00:33,162 --> 00:00:34,692
+00:00:33,557 --> 00:00:34,987
 each with its own login.
 
 16
-00:00:35,348 --> 00:00:38,358
+00:00:35,592 --> 00:00:38,682
 Pin the people you talk to most, and they get their own bubbles.
 
 17
-00:00:39,112 --> 00:00:40,142
+00:00:39,410 --> 00:00:40,400
 Want to keep working?
 
 18
-00:00:40,532 --> 00:00:43,522
+00:00:40,554 --> 00:00:43,624
 Drag a chat off the bar, and it floats on your desktop.
 
 19
-00:00:44,126 --> 00:00:45,026
+00:00:44,216 --> 00:00:45,326
 Then make it yours.
 
 20
-00:00:45,266 --> 00:00:48,016
+00:00:45,616 --> 00:00:48,046
 Pick from seven themes, or choose your own colours.
 
 21
-00:00:48,666 --> 00:00:52,416
+00:00:48,516 --> 00:00:52,706
 Change the size of the bubbles, or move the whole bar to the bottom of your screen.
 
 22
-00:00:53,155 --> 00:00:54,445
+00:00:53,463 --> 00:00:55,033
 Getting started is quick.
 
 23
-00:00:54,560 --> 00:00:57,730
+00:00:55,223 --> 00:00:57,923
 Run the setup file, press plus, pick your chats,
 
 24
-00:00:57,940 --> 00:00:59,770
+00:00:57,943 --> 00:00:59,973
 and sign in like you always do.
 
 25
-00:01:00,474 --> 00:01:01,584
+00:01:00,661 --> 00:01:01,871
 Social Bubble Central.
 
 26
-00:01:01,694 --> 00:01:03,784
+00:01:02,181 --> 00:01:04,291
 All your chats, on one quiet bar.
