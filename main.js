@@ -1,11 +1,13 @@
 'use strict';
 
-const { app, BrowserWindow, Tray, Menu, nativeImage, nativeTheme, ipcMain, screen, shell, globalShortcut, webContents, session, dialog } = require('electron');
+const { app, BrowserWindow, Tray, Menu, Notification, nativeImage, nativeTheme, ipcMain, screen, shell, globalShortcut, webContents, session, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { displayAccelerator, isValidAccelerator } = require('./renderer/hotkey.js');
 const { normalizeAppearance } = require('./renderer/themes.js');
 const { normalizeBar, barThickness, peekPx } = require('./renderer/barlayout.js');
+const { normalizeSleep, SLEEP_DEFAULT } = require('./renderer/memory.js');
+const { svcLabel } = require('./renderer/catalog.js');
 const updater = require('./updater.js');
 
 const V_MARGIN = 10;
@@ -42,6 +44,7 @@ const DEFAULTS = {
   launchAtStartup: false,
   autoFit: true,              // zoom wide sites out until they fit the panel/bubble
   keepSignedIn: true,         // keep sites' session-only login cookies across restarts
+  sleepAfter: SLEEP_DEFAULT,  // memory saver: minutes before an unused chat sleeps (0 = never)
   autoUpdateCheck: true,      // look for a newer GitHub release once a day
   lastUpdateCheck: 0,         // ms timestamp of the last automatic check
   panelWidth: 440,
@@ -100,6 +103,25 @@ const NOTIFY_PATCH = `(() => { try {
   window.Notification = BubblyNotification;
 } catch (e) {} })();`;
 
+// Injected into each chat page (main world): remember the page's microphone, camera
+// and screen-share streams, so the memory saver never closes a chat during a call
+// (see BUSY_PROBE in renderer/memory.js).
+const CALL_PATCH = `(() => { try {
+  const M = navigator.mediaDevices;
+  if (!M || window.__sbcStreams) return;
+  const live = window.__sbcStreams = [];
+  for (const fn of ['getUserMedia', 'getDisplayMedia']) {
+    if (!M[fn]) continue;
+    const orig = M[fn].bind(M);
+    M[fn] = async (...a) => {
+      const s = await orig(...a);
+      for (let i = live.length - 1; i >= 0; i--) if (live[i].getTracks().every((t) => t.readyState !== 'live')) live.splice(i, 1);
+      live.push(s);
+      return s;
+    };
+  }
+} catch (e) {} })();`;
+
 function reloadAllWebviews() {
   for (const wc of webContents.getAllWebContents()) {
     if (wc.getType() === 'webview') { try { wc.reload(); } catch { /* not ready */ } }
@@ -119,6 +141,7 @@ function loadSettings() {
 // Keep edge consistent with the orientation (vertical → left/right, horizontal → top/bottom).
 function normalizeLayout(s) {
   s.bar = normalizeBar(s.bar);
+  s.sleepAfter = normalizeSleep(s.sleepAfter);
   const horizontal = s.orientation === 'horizontal';
   if (horizontal && !['top', 'bottom'].includes(s.edge)) s.edge = 'bottom';
   if (!horizontal && !['left', 'right'].includes(s.edge)) s.edge = 'right';
@@ -876,6 +899,47 @@ ipcMain.handle('service:clear-session', async (e, id) => {
   return true;
 });
 
+// ---- Memory saver (renderer/memory.js has the rules, renderer/app.js runs them) ----
+// Memory of the whole app and of each service's pages (floating bubbles included),
+// and whether a service has a pop-up window open.
+ipcMain.handle('memory:stats', () => {
+  const size = new Map();          // process id -> MB
+  for (const m of app.getAppMetrics()) {
+    size.set(m.pid, (m.memory.privateBytes || m.memory.workingSetSize) / 1024);   // privateBytes: Windows only
+  }
+  const bySession = new Map(settings.services.map((s) => [session.fromPartition('persist:' + s.id), s.id]));
+  const pids = new Map();          // service id -> its process ids
+  const popups = [];
+  for (const wc of webContents.getAllWebContents()) {
+    const id = bySession.get(wc.session);
+    if (!id || wc.isDestroyed()) continue;
+    if (wc.getType() === 'window') popups.push(id);
+    if (!pids.has(id)) pids.set(id, new Set());
+    try { for (const f of wc.mainFrame.framesInSubtree) pids.get(id).add(f.osProcessId); } catch { /* page is going away */ }
+  }
+  const services = {};
+  for (const [id, set] of pids) services[id] = [...set].reduce((sum, pid) => sum + (size.get(pid) || 0), 0);
+  return { total: [...size.values()].reduce((a, b) => a + b, 0), services, popups };
+});
+
+// A sleeping chat was checked and has something new. Its page isn't running, so
+// the site can't show its own notification: show one for it.
+const alerts = new Map();          // service id -> its latest notification (kept so its click still works)
+ipcMain.on('memory:alert', (e, { id, count }) => {
+  const svc = settings.services.find((s) => s.id === id);
+  if (!svc || svc.muted || !Notification.isSupported()) return;
+  const n = new Notification({ title: svcLabel(svc), body: count === 1 ? '1 unread message' : `${count} unread messages`, icon: APP_ICON });
+  n.on('click', () => {
+    if (!win || win.isDestroyed()) return;
+    if (!win.isVisible() || mode === 'peek') reveal('manual');
+    win.focus();
+    win.webContents.send('bubbly:open-service', id);
+  });
+  n.on('close', () => { if (alerts.get(id) === n) alerts.delete(id); });
+  alerts.set(id, n);
+  n.show();
+});
+
 ipcMain.handle('service:list-detached', () =>
   [...detached.keys()].map((id) => ({ id, count: detachedUnread.get(id) || 0 })));
 
@@ -1066,6 +1130,7 @@ app.on('web-contents-created', (event, contents) => {
   // Notification-click hook (only chat views have the relay preload).
   if (contents.hostWebContents) {
     contents.on('dom-ready', () => contents.executeJavaScript(NOTIFY_PATCH, true).catch(() => {}));
+    contents.on('dom-ready', () => contents.executeJavaScript(CALL_PATCH, true).catch(() => {}));
   }
 });
 

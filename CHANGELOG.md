@@ -3,6 +3,28 @@
 All notable changes to Social Bubble Central (originally "Bubbly"). Compared against the original release
 (`0d68022`, "Initial commit: Social Bubble Central, an edge-docked floating messenger hub").
 
+## [1.5.0] — 2027-01-01
+
+- **Uses less memory: unused chats go to sleep** (new Settings → Memory).
+  Every chat is a full web page, and until now each one you added was opened at
+  launch and kept running for good.
+  - A chat you haven't opened for a while sleeps: its page is closed, which
+    gives its memory back. Its bubble dims, and keeps its unread badge and login.
+    Click it to wake it on the page it was on.
+  - Choose when: after 10 minutes, 1 hour, 1 day (the default) or never.
+  - Sleeping chats are checked for new messages every 15 minutes, one at a time.
+    Something new shows a notification, updates the badge and wakes the chat.
+  - **Keep awake** for any chat whose alerts you need straight away.
+  - **Free up now** puts every chat you aren't using to sleep at once.
+  - See how much memory the app and each chat are using.
+  - Never put to sleep: the chat on screen, floating bubbles, a call or playing
+    sound, a half-written message, or a chat with a pop-up window open.
+- Chats left unused for that long aren't opened at launch either, so the app
+  starts lighter.
+- Fixed: Settings → Updates always said "A new version is available", even when
+  there wasn't one.
+- Fixed: the custom colour pickers showed for every theme, not just *Custom*.
+
 ## [1.4.0] — 2026-12-16
 
 - **Customize the bar on the screen edge** (new Settings → Bar, also in the
