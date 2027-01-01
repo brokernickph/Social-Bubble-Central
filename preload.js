@@ -29,6 +29,10 @@ contextBridge.exposeInMainWorld('bubbly', {
   onShowSettings: (cb) => ipcRenderer.on('bubbly:show-settings', (e, section) => cb(section)),
   clearSession: (id) => ipcRenderer.invoke('service:clear-session', id),
 
+  memoryStats: () => ipcRenderer.invoke('memory:stats'),                   // { total, services: { id: MB }, popups: [id] }
+  alertChat: (id, count) => ipcRenderer.send('memory:alert', { id, count }),
+  onOpenService: (cb) => ipcRenderer.on('bubbly:open-service', (e, id) => cb(id)),
+
   onRevealed: (cb) => ipcRenderer.on('bubbly:revealed', (e, data) => cb(data)),
   onBlur: (cb) => ipcRenderer.on('bubbly:blur', () => cb()),
   onMode: (cb) => ipcRenderer.on('bubbly:mode', (e, m) => cb(m)),

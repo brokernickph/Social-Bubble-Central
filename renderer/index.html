@@ -348,6 +348,31 @@
               </div>
             </div>
 
+            <div class="group" id="group-memory">
+              <h3>Memory</h3>
+              <div class="row">
+                <label>Using now
+                  <small id="mem-now">Measuring…</small>
+                </label>
+                <button class="ghost-btn" id="btn-free-memory">Free up now</button>
+              </div>
+              <div class="row">
+                <label>Put unused chats to sleep</label>
+                <select class="select" id="sel-sleep">
+                  <option value="10">After 10 minutes</option>
+                  <option value="60">After 1 hour</option>
+                  <option value="1440">After 1 day</option>
+                  <option value="0">Never</option>
+                </select>
+              </div>
+              <p class="hint mem-hint">Each open chat is a full web page, and that's where the memory goes. A sleeping
+              chat uses almost none. It's checked for new messages every 15 minutes, so its alerts can be late.</p>
+              <div class="mem-head" id="mem-head"><span>Chat</span><span>Keep awake</span></div>
+              <div id="mem-list"></div>
+              <p class="hint">Keep a chat awake if you need its alerts straight away, or if its site never shows
+              an unread number. Floating bubbles always stay awake.</p>
+            </div>
+
             <div class="group" id="group-updates">
               <h3>Updates</h3>
               <div class="row">
@@ -405,6 +430,7 @@
   <script src="themes.js"></script>
   <script src="barlayout.js"></script>
   <script src="hotkey.js"></script>
+  <script src="memory.js"></script>
   <script src="logos.js"></script>
   <script src="svc-icon.js"></script>
   <script src="app.js"></script>

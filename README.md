@@ -22,6 +22,7 @@ An edge-docked, always-on-top messenger hub for Windows. All your chats — Inst
   - Anything else with a web version can be added as a *Custom service*. Signal, Viber, LINE, KakaoTalk, Threema and iMessage have no web version to log into, so they can't be added; Skype has been shut down.
 - **Multiple accounts per service** — right-click a bubble → *Add another account* (or pick the service again in *Add a service*). Each account has its own private login, a name like *Work* or *Personal*, and a small badge on its bubble; a switcher under the panel header jumps between them and shows each one's unread count. Right-click → *Rename account*, or *Sign out* to delete just that account's saved login. Removing an account also deletes its saved login.
 - **Customize the bar** — Settings → Bar (or right-click an empty part of the bar): bubble size (Small to XL), spacing, a pill or clear background, unread badges as numbers, dots or off, which items show (drag handle, pinned chats, account letters, the Add/Ghost/Settings buttons), how much shows when tucked away and the edge glow, plus *Centre it* and *Reset*. Keep a service off the bar with its eye button in Settings → Services; it still counts unreads, and you open it from that list. Settings is always in the tray menu too.
+- **Memory saver** — every chat is a full web page, so chats you haven't opened for a while go to sleep (after 10 minutes, 1 hour, 1 day or never — Settings → Memory). A sleeping chat's page is closed, its bubble dims, and it keeps its badge and login; click it to wake it where it was. Sleeping chats are checked for new messages every 15 minutes, so their alerts can be late: turn on *Keep awake* for the ones you need straight away, or whose site never shows an unread number. *Free up now* puts everything you aren't using to sleep. The chat on screen, floating bubbles, calls, half-written messages and chats with a pop-up open never sleep.
 - **Vertical or horizontal** — Settings → Dock → Layout: a vertical rail on the left/right edge, or a horizontal bar along the top/bottom; the chat panel opens beside, above or below it.
 - **Real service logos** — bubbles show each service's logo (bundled from [Simple Icons](https://simpleicons.org), CC0), so they look right even offline. Services Simple Icons doesn't carry (Slack, LinkedIn, custom sites) use the site's favicon. Brand names and logos belong to their owners and are used only to identify each service.
 - **Pinned chats** — open a conversation and press 📌 in the panel header: it gets its own bubble right after its service's logo bubble, showing the chat's initials with a small service badge. Click it to jump straight to that conversation, or right-click to rename, pop out as a floating chat head, or unpin. Works for services with a separate link per chat (Messenger, Instagram, Discord, Telegram, X, Slack, LinkedIn…); WhatsApp and Snapchat use one address for every chat, so their chats can't be pinned. Unread counts are per service, not per chat.
@@ -62,7 +63,7 @@ npm start
 npm test
 ```
 
-Unit tests (Node's built-in runner) cover unread-title parsing, the service catalog, zoom steps and shortcut recording.
+Unit tests (Node's built-in runner) cover unread-title parsing, the service catalog, zoom steps, shortcut recording, bar layout, themes, updates and the memory saver's rules.
 
 ## Install
 
@@ -117,6 +118,7 @@ SmartScreen warning you'd add a code-signing certificate via electron-builder's
 - `preload.js` — the small IPC bridge
 - `renderer/app.js` — rail, panel, webviews, unread tracking, settings UI
 - `renderer/catalog.js` — the service catalog (add new services here)
+- `renderer/memory.js` — Settings → Memory: when a chat sleeps, how it's checked, and when it wakes
 - `renderer/barlayout.js` — Settings → Bar: bubble sizes, spacing and what the bar shows
 
 ## Author & license

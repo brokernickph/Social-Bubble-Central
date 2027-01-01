@@ -6,7 +6,8 @@
           serviceLayout, mobileUserAgent, fitToWidth, watchFit,
           THEMES, ACCENTS, SYSTEM_THEME, BUBBLE_SHAPES, APPEARANCE_DEFAULTS, resolveTheme, applyTheme,
           onSystemThemeChange, normalizeAppearance, FONTS, CUSTOM_DEFAULTS, customTheme, contrastRatio,
-          normalizeBar, barVars, barServices, BAR_DEFAULTS */
+          normalizeBar, barVars, barServices, BAR_DEFAULTS,
+          MEM_TIMES, normalizeSleep, isUnused, nextCheck, checkOutcome, resumeUrl, BUSY_PROBE, formatMB */
 
 // ---------------------------------------------------------------------------
 // State
@@ -136,6 +137,7 @@ async function openService(id, { keepChat = false } = {}) {
   if (detachedIds.has(id)) { window.bubbly.focusDetached(id); return; }
   await setExpanded(true);
   activeId = id;
+  touch(id);
   if (!keepChat) activeChatId = null;
   currentView = 'service';
   for (const el of viewsEl.querySelectorAll('.static-view')) el.hidden = true;
@@ -246,7 +248,9 @@ const overflowTipShown = new Set();
 const DESKTOP_UA = navigator.userAgent;   // already without the Electron token (main.js)
 const MOBILE_UA = mobileUserAgent((navigator.userAgent.match(/Chrome\/([\d.]+)/) || [])[1]);
 
-function ensureWebview(svc) {
+// forCheck: a quick look at a sleeping chat (it stays asleep); anything else wakes it.
+function ensureWebview(svc, { forCheck = false } = {}) {
+  const resume = forCheck ? null : wake(svc.id);
   let wv = webviews.get(svc.id);
   if (wv) return wv;
 
@@ -257,7 +261,7 @@ function ensureWebview(svc) {
   // Services whose desktop site is too wide for the panel get their phone layout.
   if (serviceLayout(svc) === 'mobile') wv.setAttribute('useragent', MOBILE_UA);
   wv.classList.add('hidden-view');
-  wv.src = svc.url;
+  wv.src = resume || svc.url;
   viewsEl.appendChild(wv);
   webviews.set(svc.id, wv);
   // Zoom wide pages out until they fit the panel (no sideways scrollbar).
@@ -290,7 +294,7 @@ function ensureWebview(svc) {
   wv.addEventListener('dom-ready', () => applyTweaks(wv, getSvc(svc.id) || svc));
 
   wv.addEventListener('did-fail-load', (e) => {
-    if (e.errorCode !== -3 && e.isMainFrame) {
+    if (e.errorCode !== -3 && e.isMainFrame && checking !== svc.id) {
       toast(`${svcLabel(svc)} failed to load — right-click its bubble to reload`);
     }
   });
@@ -298,23 +302,261 @@ function ensureWebview(svc) {
   return wv;
 }
 
-function destroyWebview(id) {
+// Close a service's page, which frees its memory. Its unread count stays.
+function closePage(id) {
   const wv = webviews.get(id);
   if (wv) wv.remove();
   webviews.delete(id);
   fitters.delete(id);
   titleCounts.delete(id);
   probeCounts.delete(id);
-  unread.delete(id);
   baseline.delete(id);
 }
 
+function destroyWebview(id) {
+  closePage(id);
+  unread.delete(id);
+  asleep.delete(id);
+  if (checking === id) checking = null;
+}
+
 // Stagger-load every service so unread detection works without a burst
+// (chats left unused for longer than the memory saver allows start out asleep).
 function preloadWebviews() {
   let delay = 400;
   for (const svc of settings.services) {
-    if (webviews.has(svc.id) || detachedIds.has(svc.id)) continue;
+    if (webviews.has(svc.id) || detachedIds.has(svc.id) || asleep.has(svc.id)) continue;
+    if (!usedAt[svc.id]) touch(svc.id);
+    if (unusedNow(svc)) {
+      asleep.set(svc.id, { url: null, nextCheck: Date.now() + MEM_TIMES.firstCheck, quiet: true });
+      markSleep(svc.id);
+      continue;
+    }
     setTimeout(() => { if (getSvc(svc.id) && !detachedIds.has(svc.id)) ensureWebview(svc); }, delay);
+    delay += 2200;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Memory saver: unused chats sleep (rules in memory.js)
+// ---------------------------------------------------------------------------
+const asleep = new Map();    // service id -> { url: page to come back to, nextCheck, quiet }
+let checking = null;         // sleeping service whose page is open for a quick look
+let usedAt = {};             // service id -> when it was last on screen (kept across restarts)
+try { usedAt = JSON.parse(localStorage.getItem('usedAt')) || {}; } catch { /* start fresh */ }
+
+function touch(id) {
+  usedAt[id] = Date.now();
+  try { localStorage.setItem('usedAt', JSON.stringify(usedAt)); } catch { /* only kept for this run */ }
+}
+
+const onScreen = (id) => activeId === id && currentView === 'service' && expandedState;
+const unusedNow = (svc) => isUnused({
+  now: Date.now(), usedAt: usedAt[svc.id], sleepAfter: settings.sleepAfter, keepAwake: svc.keepAwake
+});
+
+// Show on the rail whether a chat is asleep.
+function markSleep(id) {
+  const b = bubblesEl.querySelector(`.bubble.svc[data-id="${id}"]`);
+  const svc = getSvc(id);
+  if (!b || !svc || detachedIds.has(id)) return;
+  b.classList.toggle('asleep', asleep.has(id));
+  b.title = bubbleTitle(svc);
+}
+
+// Stop treating a chat as asleep. Returns the page it was on, if it was. (Doesn't
+// count as using it: chats are also loaded at launch, and that isn't use.)
+function wake(id) {
+  const z = asleep.get(id);
+  if (!z) return null;
+  asleep.delete(id);
+  markSleep(id);
+  if (checking === id) {             // opened in the middle of a check: keep that page
+    checking = null;
+    recomputeUnread(id);
+  }
+  return z.url;
+}
+
+// Put one chat to sleep, unless that would interrupt something. True if it now sleeps.
+async function sleepService(id, popups) {
+  const svc = getSvc(id);
+  const wv = webviews.get(id);
+  if (!svc || !wv || svc.keepAwake || onScreen(id) || popups.includes(id)) return false;
+  let busy = true;                   // no answer (still loading, or stuck): leave it alone
+  try {
+    busy = wv.isCurrentlyAudible() || await Promise.race([
+      wv.executeJavaScript(BUSY_PROBE, false),
+      new Promise((r) => setTimeout(() => r(true), 3000))
+    ]);
+  } catch { /* not ready */ }
+  // things may have changed while the page was answering
+  const cur = getSvc(id);
+  if (busy || !cur || cur.keepAwake || webviews.get(id) !== wv || onScreen(id) || checking === id) return false;
+  let url = null;
+  try { url = resumeUrl(wv.getURL(), svc.url); } catch { /* wake on the service's own page */ }
+  closePage(id);
+  asleep.set(id, { url, nextCheck: Date.now() + MEM_TIMES.checkEvery, quiet: false });
+  markSleep(id);
+  return true;
+}
+
+// Resolves true once a page being checked has loaded and had time to sync, or
+// already shows something new; false if it failed or the check was called off.
+function pageSettled(id, wv, before) {
+  return new Promise((resolve) => {
+    let loaded = false;
+    let settleTimer = null;
+    const done = (ok) => {
+      clearInterval(poll); clearTimeout(settleTimer); clearTimeout(limit);
+      resolve(ok);
+    };
+    wv.addEventListener('did-stop-loading', () => {
+      loaded = true;
+      clearTimeout(settleTimer);
+      settleTimer = setTimeout(() => done(true), MEM_TIMES.settle);
+    });
+    wv.addEventListener('did-fail-load', (e) => { if (e.errorCode !== -3 && e.isMainFrame) done(false); });
+    const poll = setInterval(() => {
+      if (checking !== id) done(false);
+      else if ((titleCounts.get(id) || 0) > before) done(true);
+    }, 1000);
+    const limit = setTimeout(() => done(loaded), MEM_TIMES.checkMax);
+  });
+}
+
+// Open a sleeping chat's page out of sight, read its unread count, close it again.
+async function checkSleeping(id) {
+  const svc = getSvc(id);
+  const z = asleep.get(id);
+  const before = unread.get(id) || 0;
+  checking = id;
+  const wv = ensureWebview(svc, { forCheck: true });
+  const ok = await pageSettled(id, wv, before);
+  const cat = catalogByType(svc.type);
+  if (ok && cat && cat.probe) {
+    const v = await wv.executeJavaScript(cat.probe, false).catch(() => -1);
+    if (checking === id && typeof v === 'number') probeCounts.set(id, v);
+  }
+  if (checking !== id || asleep.get(id) !== z) return;   // opened or removed meanwhile
+  const after = Math.max(titleCounts.get(id) || 0, probeCounts.has(id) ? probeCounts.get(id) : 0);
+  checking = null;
+  if (!ok) {                          // offline or the site is down: keep the old count, try later
+    closePage(id);
+    z.nextCheck = Date.now() + MEM_TIMES.checkEvery;
+    return;
+  }
+  const r = checkOutcome({ before, after, muted: (getSvc(id) || svc).muted, quiet: z.quiet });
+  if (r.wake) {                       // something is going on there: stay live for a while
+    wake(id);
+    touch(id);
+  } else {
+    closePage(id);
+    z.quiet = false;
+    z.nextCheck = Date.now() + MEM_TIMES.checkEvery;
+  }
+  setUnread(id, r.count, { increased: r.alert });
+  if (r.alert) window.bubbly.alertChat(id, r.count);
+}
+
+let memoryBusy = false;
+async function memoryTick() {
+  if (!settings || memoryBusy) return;
+  memoryBusy = true;
+  try {
+    if (activeId && onScreen(activeId)) touch(activeId);
+    for (const id of detachedIds) if (!id.includes('~')) touch(id);     // floating bubbles count as used
+    for (const id of webviews.keys()) {                                   // listening counts too
+      try { if (webviews.get(id).isCurrentlyAudible()) touch(id); } catch { /* not ready */ }
+    }
+    for (const id of asleep.keys()) if (!getSvc(id)) asleep.delete(id);
+
+    const unused = settings.services.filter((s) => webviews.has(s.id) && unusedNow(s));
+    if (unused.length) {
+      const { popups } = await window.bubbly.memoryStats();
+      for (const svc of unused) await sleepService(svc.id, popups);
+    }
+    // one check at a time, so a round of checks never adds up to much memory
+    let id;
+    while (navigator.onLine && (id = nextCheck(asleep, Date.now()))) await checkSleeping(id);
+  } finally {
+    memoryBusy = false;
+  }
+}
+setInterval(memoryTick, MEM_TIMES.tick);
+
+// "Free up now": every chat that isn't in use sleeps straight away.
+async function freeMemoryNow() {
+  const before = await window.bubbly.memoryStats();
+  let n = 0;
+  for (const id of [...webviews.keys()]) if (id !== checking && await sleepService(id, before.popups)) n++;
+  await new Promise((r) => setTimeout(r, 1200));      // the closed pages' processes take a moment to end
+  const after = await window.bubbly.memoryStats();
+  renderMemory(after);
+  toast(n
+    ? `Freed about ${formatMB(before.total - after.total)} — ${n} chat${n > 1 ? 's' : ''} now asleep`
+    : 'Nothing to free: every open chat is in use or kept awake');
+}
+
+// Settings → Memory: what each chat is using, and which ones stay awake.
+function renderMemory(stats) {
+  const list = document.getElementById('mem-list');
+  const sleeping = settings.services.filter((s) => asleep.has(s.id)).length;
+  const n = settings.services.length;
+  document.getElementById('mem-now').textContent = `About ${formatMB(stats.total)}`
+    + (n ? ` · ${n - sleeping} chat${n - sleeping === 1 ? '' : 's'} awake, ${sleeping} asleep` : '');
+  document.getElementById('mem-head').hidden = !n;
+  const key = settings.services.map((s) => `${s.id}:${svcLabel(s)}`).join('|');
+  if (list.dataset.key !== key) {     // rebuild only when the list changes, so toggles keep focus
+    list.dataset.key = key;
+    list.innerHTML = '';
+    for (const svc of settings.services) {
+      const row = document.createElement('div');
+      row.className = 'svc-row';
+      row.dataset.id = svc.id;
+      row.appendChild(iconNode(svc, 'dot'));
+      const name = document.createElement('span');
+      name.className = 'svc-name';
+      name.textContent = svcLabel(svc);
+      const use = document.createElement('span');
+      use.className = 'mem-use';
+      const tgl = document.createElement('button');
+      tgl.className = 'toggle';
+      tgl.setAttribute('aria-label', `Keep ${svcLabel(svc)} awake`);
+      tgl.addEventListener('click', () => setKeepAwake(svc.id, !getSvc(svc.id).keepAwake));
+      row.append(name, use, tgl);
+      list.appendChild(row);
+    }
+  }
+  for (const svc of settings.services) {
+    const row = list.querySelector(`[data-id="${svc.id}"]`);
+    const mb = stats.services[svc.id] || 0;
+    row.querySelector('.mem-use').textContent = asleep.has(svc.id) ? 'Asleep' : (mb ? formatMB(mb) : 'Starting…');
+    const tgl = row.querySelector('.toggle');
+    tgl.classList.toggle('on', !!svc.keepAwake);
+    tgl.setAttribute('aria-pressed', String(!!svc.keepAwake));
+  }
+}
+
+async function refreshMemory() {
+  if (settings && currentView === 'settings' && expandedState) renderMemory(await window.bubbly.memoryStats());
+}
+setInterval(refreshMemory, 4000);
+
+async function setKeepAwake(id, on) {
+  const svc = getSvc(id);
+  if (!svc) return;
+  if (on) svc.keepAwake = true; else delete svc.keepAwake;
+  await window.bubbly.saveSettings({ services: settings.services });
+  if (on && asleep.has(id)) ensureWebview(getSvc(id));
+  refreshMemory();
+}
+
+// Settings → Memory → never: bring back whatever is asleep.
+function wakeAll() {
+  let delay = 0;
+  for (const id of [...asleep.keys()]) {
+    setTimeout(() => { if (asleep.has(id) && getSvc(id)) ensureWebview(getSvc(id)); }, delay);
     delay += 2200;
   }
 }
@@ -338,6 +580,7 @@ setInterval(() => {
 // Unread tracking
 // ---------------------------------------------------------------------------
 function recomputeUnread(id) {
+  if (checking === id) return;       // a quick look at a sleeping chat reports once, at the end
   const t = titleCounts.get(id) || 0;
   const p = probeCounts.has(id) ? probeCounts.get(id) : -1;
   setUnread(id, p >= 0 ? Math.max(p, t) : t);
@@ -474,18 +717,25 @@ function detachDot() {
   return pin;
 }
 
+function bubbleTitle(svc) {
+  const pinned = (svc.chats || []).length;
+  const state = detachedIds.has(svc.id) ? ' (floating bubble — click to show)'
+    : asleep.has(svc.id) ? ' (asleep — click to wake)' : '';
+  return svcLabel(svc) + state
+    + (pinned && svc.chatsHidden ? ` · ${pinned} pinned chat${pinned > 1 ? 's' : ''} hidden` : '');
+}
+
 function serviceBubble(svc) {
   const b = document.createElement('button');
   b.className = 'bubble svc';
   b.dataset.id = svc.id;
   const isDetached = detachedIds.has(svc.id);
-  const pinned = (svc.chats || []).length;
-  b.title = (isDetached ? `${svcLabel(svc)} (floating bubble — click to show)` : svcLabel(svc))
-    + (pinned && svc.chatsHidden ? ` · ${pinned} pinned chat${pinned > 1 ? 's' : ''} hidden` : '');
+  b.title = bubbleTitle(svc);
   b.draggable = true;
   if (svc.id === activeId && expandedState && !activeChatId) b.classList.add('active');
   if (svc.muted) b.classList.add('muted');
   if (isDetached) b.classList.add('detached');
+  else if (asleep.has(svc.id)) b.classList.add('asleep');
 
   b.appendChild(iconNode(svc, 'monogram'));
   const badge = document.createElement('span');
@@ -652,7 +902,7 @@ async function bubbleMenu(svc) {
       break;
     case 'external': {
       const wv = webviews.get(svc.id);
-      let url = svc.url;
+      let url = (asleep.get(svc.id) || {}).url || svc.url;
       try { if (wv) url = wv.getURL() || svc.url; } catch { /* use default */ }
       window.bubbly.openExternal(url);
       break;
@@ -862,6 +1112,7 @@ async function signOutAccount(svc) {
     'Its saved login on this computer is deleted, and it shows the sign-in page again. Your other accounts aren\u2019t affected.',
     'Sign out'))) return;
   await window.bubbly.clearSession(svc.id);
+  if (asleep.has(svc.id)) asleep.get(svc.id).url = null;   // wake on the sign-in page, not an old chat
   toast(`Signed out of ${svcLabel(svc)}`);
 }
 
@@ -914,6 +1165,7 @@ function addService(entry, { account } = {}) {
   window.bubbly.saveSettings({ services: settings.services });
   renderBubbles();
   renderSettingsServices();
+  touch(svc.id);
   ensureWebview(svc);
   return svc;
 }
@@ -1059,6 +1311,8 @@ function buildAddView() {
 function syncSettingsView() {
   renderUpdates();
   syncBarSettings();
+  document.getElementById('sel-sleep').value = String(normalizeSleep(settings.sleepAfter));
+  refreshMemory();
   document.getElementById('app-version').textContent = settings.appVersion ? 'v' + settings.appVersion : '';
   const themeId = settings.theme || 'midnight';
   for (const card of document.querySelectorAll('#theme-grid .theme-card')) {
@@ -1508,6 +1762,16 @@ function buildSettingsView() {
   buildAppearance();
   buildUpdates();
   buildBarSettings();
+  document.getElementById('sel-sleep').addEventListener('change', async (e) => {
+    const sleepAfter = +e.target.value;
+    await window.bubbly.saveSettings({ sleepAfter });
+    if (!sleepAfter) wakeAll();
+  });
+  document.getElementById('btn-free-memory').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try { await freeMemoryNow(); } finally { btn.disabled = false; }
+  });
   for (const btn of document.querySelectorAll('#seg-orient button')) {
     btn.addEventListener('click', async () => {
       const orientation = btn.dataset.orient;
@@ -1783,6 +2047,9 @@ window.bubbly.onDetachedUnread(({ id, count, increased }) => {
   setUnread(id, count, { increased: !!increased });
 });
 
+// The notification of a sleeping chat was clicked.
+window.bubbly.onOpenService((id) => openService(id));
+
 // Ctrl +/-/0 pressed inside a chat page in this window.
 window.bubbly.onZoomKey((key) => {
   if (activeId && currentView === 'service') zoomService(activeId, key);
@@ -1800,6 +2067,7 @@ window.bubbly.onReattached((id) => {
   }
   const svc = getSvc(id);
   if (svc) {
+    touch(id);
     ensureWebview(svc);              // keep tracking its unreads from the panel again
     toast(`${svcLabel(svc)} is back in Social Bubble Central`);
   }
