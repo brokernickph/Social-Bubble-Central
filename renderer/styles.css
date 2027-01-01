@@ -598,6 +598,7 @@ button.primary.big { padding: 13px 34px; font-size: 15px; border-radius: calc(14
   padding: 9px 0;
   font-size: 13px;
 }
+.row[hidden] { display: none; }
 .row label { flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .row label small { color: var(--text-dim); font-size: 11.5px; }
 .row input[type='range'] { flex: 1; accent-color: var(--accent); }
