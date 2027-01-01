@@ -3,6 +3,17 @@
 All notable changes to Social Bubble Central (originally "Bubbly"). Compared against the original release
 (`0d68022`, "Initial commit: Social Bubble Central, an edge-docked floating messenger hub").
 
+## [1.5.1] — 2027-01-01
+
+- Fixed: LinkedIn's bubble didn't follow the bubble shape. Services without a
+  built-in logo use the icon from their website, which brought its own little
+  square or circle onto a grey bubble. These icons now fill the bubble, so circle,
+  rounded and square work for LinkedIn, DingTalk and custom sites too. Slack,
+  Teams and Google Voice sit on a white bubble instead of a grey one.
+- Those icons are also drawn at the same size as the built-in logos.
+- Fixed: pop-up messages were still squeezed into the bar while the panel was
+  closed (meant to be fixed in 1.2.1).
+
 ## [1.5.0] — 2027-01-01
 
 - **Uses less memory: unused chats go to sleep** (new Settings → Memory).

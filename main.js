@@ -1146,6 +1146,11 @@ if (!gotLock) {
   });
 
   app.whenReady().then(() => {
+    // Our own windows read the pixels of downloaded service icons to fit them to the
+    // bubble's shape (renderer/svc-icon.js); the icon service doesn't allow that itself.
+    session.defaultSession.webRequest.onHeadersReceived(
+      { urls: ['https://www.google.com/s2/favicons*', 'https://*.gstatic.com/faviconV2*'] },
+      (d, done) => done({ responseHeaders: { ...d.responseHeaders, 'Access-Control-Allow-Origin': ['*'] } }));
     // Bring back bubbles that were floating when Social Bubble Central last quit. Created before
     // the rail so its first listDetached() already knows about them.
     const restore = (settings.floating || []).map(floatTarget).filter(Boolean);

@@ -2,6 +2,9 @@
 
 .has-logo .logo { width: 56%; height: 56%; display: block; pointer-events: none; }
 
+/* a downloaded icon, cut to the bubble's shape */
+.has-fit { overflow: hidden; }
+
 /* a pinned chat: initials on the service colour + a little service badge */
 .initials {
   font-weight: 700;
