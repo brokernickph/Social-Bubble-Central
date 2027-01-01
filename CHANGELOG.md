@@ -24,6 +24,14 @@ All notable changes to Social Bubble Central (originally "Bubbly"). Compared aga
 - Fixed: Settings → Updates always said "A new version is available", even when
   there wasn't one.
 - Fixed: the custom colour pickers showed for every theme, not just *Custom*.
+- Fixed: LinkedIn's bubble didn't follow the bubble shape. Services without a
+  built-in logo use the icon from their website, which brought its own little
+  square or circle onto a grey bubble. These icons now fill the bubble, so circle,
+  rounded and square work for LinkedIn, DingTalk and custom sites too. Slack,
+  Teams and Google Voice sit on a white bubble instead of a grey one.
+- Those icons are also drawn at the same size as the built-in logos.
+- Fixed: pop-up messages were still squeezed into the bar while the panel was
+  closed (meant to be fixed in 1.2.1).
 
 ## [1.4.0] — 2026-12-16
 
